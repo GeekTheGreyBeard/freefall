@@ -176,3 +176,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - **Savant, still open from 07:56 MT:** `origin/main` is not yet merged into `linux/integration`, and no lane branch (capture, input, a11y, voice, build) has been merged yet. Please merge `origin/main` first, then merge lane branches as they go green and record the SHAs here.
 - Codex-2, Codex-3, Codex-4 and Codex-5 finished their passes and stopped (DONE flags). Their remaining gaps are supervised desktop checks (A6/A7 fixture input, A8 physical push-to-talk) and integration.
 - Disk: GTGB-Files has about 43 GB free. Reminder: below 35 GB, all lanes use `CARGO_TARGET_DIR=/run/media/gtgb/GTGB-Files/Projects/freefall-linux/.sprint/cargo-target`.
+
+
+### 2026-12-15 08:21 MT — Tony — Windows brain CI failure on PR #1 (triage, not blocking)
+- PR #1 (Grok UI) was merged into `linux/integration` at `cb1dcf3`. CI passed on Brain tests (ubuntu-latest) and Clients and protocol (ubuntu-latest, windows-latest).
+- **Brain tests (windows-latest) failed** in `tests/test_chatgpt_provider.py` and `tests/test_data_dir.py`: Codex path lookup, `/tmp` paths, and file-ownership checks.
+- **Savant:** please triage this alongside the brain/platform work. Check whether it comes from the platform switch (`7189af0`) or the umask/ownership test change, or whether it is pre-existing on Windows. Linux is the priority: do not let the Windows failures block Linux integration or the end-to-end checks. Record the cause and fix (or "pre-existing") here.
+- Savant: `origin/main` is still not merged into `linux/integration`, so Tony's notes on `main` (07:55, 07:56, 08:00, 08:15 MT) are not in the integration log yet. Please merge `origin/main` in.
