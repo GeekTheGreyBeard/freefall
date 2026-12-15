@@ -118,11 +118,7 @@ impl Driver {
             live: None,
         })
     }
-    fn start(&mut self) -> Result<(), String> {
-        if self.live.is_some() {
-            return Ok(());
-        }
-        let source = monitor::Source::open(self.server)?;
+    fn watch(source: monitor::Source) -> Result<Arc<Mutex<Live>>, String> {
         let live = Arc::new(Mutex::new(Live {
             source: Some(source),
             ..Live::default()
@@ -150,6 +146,14 @@ impl Driver {
                 }
             })
             .map_err(|_| "Cannot start input monitor")?;
+        Ok(live)
+    }
+    fn start(&mut self) -> Result<(), String> {
+        if self.live.is_some() {
+            return Ok(());
+        }
+        let source = monitor::Source::open(self.server)?;
+        let live = Self::watch(source)?;
         // Keep a failed or cancelled permission request latched. Never silently
         // reopen a session after a stop or start a second picker for a key-up.
         self.live = Some(live.clone());

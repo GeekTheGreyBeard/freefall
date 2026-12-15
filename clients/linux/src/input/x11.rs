@@ -15,7 +15,10 @@ pub struct X11 {
 type Error = Box<dyn std::error::Error>;
 impl X11 {
     pub fn open(monitor: bool) -> Result<Self, Error> {
-        let (conn, index) = x11rb::connect(None)?;
+        Self::connect(None, monitor)
+    }
+    fn connect(display: Option<&str>, monitor: bool) -> Result<Self, Error> {
+        let (conn, index) = x11rb::connect(display)?;
         let screen = &conn.setup().roots[index];
         let root = screen.root;
         let size = (screen.width_in_pixels, screen.height_in_pixels);
@@ -124,5 +127,96 @@ impl Sink for X11 {
     fn send(&mut self, a: Action) -> Result<(), String> {
         self.inject(a)
             .map_err(|_| "XTest failed. Check the X11 display and coordinates.".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::input::driver::{Device, Driver, monitor::Source};
+    use freefall_client_core::{backend::Input, plan::PlannedEvent, protocol::Mode};
+    use std::{
+        io::{BufRead, BufReader},
+        process::{Child, Command, Stdio},
+        thread,
+        time::{Duration, Instant},
+    };
+
+    struct Server(Child);
+    impl Drop for Server {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    #[test]
+    #[ignore = "starts an isolated Xvfb and synthesizes two Escape presses there"]
+    fn raw_double_escape_stops_running_plan() {
+        let mut server = Server(
+            Command::new("Xvfb")
+                .args([
+                    "-displayfd",
+                    "1",
+                    "-nolisten",
+                    "tcp",
+                    "-screen",
+                    "0",
+                    "640x480x24",
+                ])
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        );
+        let mut number = String::new();
+        BufReader::new(server.0.stdout.take().unwrap())
+            .read_line(&mut number)
+            .unwrap();
+        let display = format!(":{}", number.trim().parse::<u16>().unwrap());
+        assert!(server.0.try_wait().unwrap().is_none());
+        assert_ne!(std::env::var("DISPLAY").ok().as_ref(), Some(&display));
+        let mut sender = X11::connect(Some(&display), false).unwrap();
+        let mut listener = X11::connect(Some(&display), true).unwrap();
+        // Only this private test listener treats XTest as a second, human keyboard.
+        listener.synthetic.clear();
+        let live = Driver::watch(Source::X11(Box::new(listener))).unwrap();
+        live.lock().unwrap().device = Some(Device {
+            sink: Box::new(X11::connect(Some(&display), false).unwrap()),
+            releases: vec![],
+        });
+        let mut driver = Driver::new(crate::display::DisplayServer::X11).unwrap();
+        driver.live = Some(live.clone());
+        let plan = thread::spawn(move || {
+            driver.post(
+                &[
+                    PlannedEvent::Sleep { ms: 2000 },
+                    PlannedEvent::KeyDown { key: "a".into() },
+                ],
+                Mode::Drive,
+                None,
+            )
+        });
+        thread::sleep(Duration::from_millis(40));
+        assert!(!plan.is_finished());
+        let start = Instant::now();
+        for _ in 0..2 {
+            sender.send(Action::Key(1, true)).unwrap();
+            sender.send(Action::Key(1, false)).unwrap();
+        }
+        assert!(plan.join().unwrap().is_err());
+        loop {
+            let state = live.lock().unwrap();
+            if state.state.stopped && state.device.is_none() {
+                break;
+            }
+            drop(state);
+            assert!(start.elapsed() < Duration::from_millis(300));
+            thread::sleep(Duration::from_millis(1));
+        }
+        eprintln!(
+            "XI2 double Escape to plan cancellation and teardown: {:?}",
+            start.elapsed()
+        );
+        assert!(start.elapsed() < Duration::from_millis(300));
     }
 }

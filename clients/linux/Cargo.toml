@@ -1,5 +1,6 @@
 [package]
 name = "freefall-linux"
+default-run = "freefall-linux"
 description = "Freefall client for Linux (X11 and Wayland)"
 version.workspace = true
 edition.workspace = true

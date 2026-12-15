@@ -171,3 +171,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next: tighten cancellation and cleanup during slow transports.
 - Blockers: private D-Bus fixture does not test KDE delivery. No real portal dialog triggered.
 - Needs from Rodney: live A6 and A7 verification with a supervised fixture.
+
+### 2026-12-15 07:57 MT — Codex-2 — Input injection and interrupt
+- Done: aa4b774 drains takeover events before every injection, bounds portal calls and ydotool, latches failed consent, keeps dry runs usable without a helper. Shared clients/linux/Cargo.toml and clients/Cargo.lock now pin the existing async-io dependency directly.
+- Test evidence: cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux -- --nocapture passed 12, one opt-in probe (.sprint-evidence/rust.log). .venv/bin/python -m pytest tests/test_act.py tests/test_linux_input.py -ra passed 19 (.sprint-evidence/python.log). Real evdev activity during /usr/bin/python3 tests/test_linux_input_portal.py paused six fixture events (.sprint-evidence/takeover.log), quiet rerun passed grant/deny (.sprint-evidence/portal.log).
+- Next: test raw double Escape in Xvfb with a simulated human source, then final locked workspace check.
+- Blockers: production KDE portal delivery and physical double Escape remain unverified. No KDE dialog.
+- Needs from Rodney: supervised fixture for physical verification.
