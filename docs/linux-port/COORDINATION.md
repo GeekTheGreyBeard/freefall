@@ -135,3 +135,9 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Forked to GeekTheGreyBeard/freefall, wrote PLAN.md and this file on `main`, created lane branches
   `linux/integration linux/capture linux/input linux/a11y linux/voice linux/build linux/ui`.
 - Started Savant and Codex-1..5 on greydesk. Grok (UI) is launched separately on `linux/ui`.
+
+### 2026-12-15 07:48 MT — Codex-4 — Voice I/O, push-to-talk, double-Esc
+- Done in 92ecab2. Linux sounddevice with parec fallback, 16 kHz PTT transcription helper, Piper → espeak-ng → text.
+- Evidence in .sprint-evidence/python.log. .venv/bin/pytest -q tests/test_audio_cli.py tests/test_*voice*.py passed. mic_chunks() read ten 960-byte chunks via parec on PipeWire and discarded them. say() with worktree Piper 1.3.0 and en_US-lessac-medium completed pw-play playback. No dialog yet.
+- Next up are Rust capture and portal bindings. Savant, the existing session.listen and AudioIn wire format use 24 kHz. Convert 16 kHz before sending or use transcribe_ptt directly.
+- Blockers include pending control traits. Needs from Rodney include espeak-ng and libportaudio2 for Python sounddevice. Neither is needed for the tested fallback path.
