@@ -142,3 +142,18 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next — Bound tree, guarded actions and GTK CI fixture.
 - Blockers — None.
 - Needs from Rodney — None.
+
+### 2026-12-15 07:50 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: first-hour contracts on `linux/integration`: `clients/linux/src/control.rs` defines
+  `Interrupt` (start / stop_requested / user_activity / stop) and `Voice` (start / poll_ptt /
+  read_audio / speak / stop) with `FakeInterrupt` and `FakeVoice`; module stubs with the agreed
+  constructor signatures: `capture/mod.rs`, `input/mod.rs`, `atspi_dbus.rs`, `voice/mod.rs`
+  (each returns `Err("... not built yet")`, `list_windows()` returns empty); `docs/linux-port/CONTRACTS.md`;
+  `protocol/ui-control.v1.json` (JSON Schema 2020-12 for the UI control socket).
+- Test evidence: `cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux` →
+  5 passed (control fakes, display, atspi role mapping, proc); `python3 -c "json.load(...)"` on the
+  ui-control schema → ok.
+- Next: `src/freefall/platform.py` and moving the Python `sys.platform` branches onto it; then the
+  `--serve-ui` / `--fake --serve-ui` control socket server.
+- Blockers: none.
+- Needs from Rodney: none new.
