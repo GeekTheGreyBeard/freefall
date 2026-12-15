@@ -135,6 +135,15 @@ def received_by_brain() -> set[str]:
     return got
 
 
+def _receiver_tail(call: ast.Call) -> str:
+    """The plain name a method is called on: s.emit -> "s", self.s.emit -> "s",
+    self.emit -> "self", sink.emit -> "sink"."""
+    owner = call.func.value
+    if isinstance(owner, ast.Attribute):
+        return owner.attr
+    return getattr(owner, "id", "")
+
+
 def emitted_by_brain() -> dict[str, list[tuple[str, set[str] | None]]]:
     """event -> [(where, keyword names or None when **kwargs hide them)]."""
     out: dict[str, list] = {}
@@ -144,8 +153,16 @@ def emitted_by_brain() -> dict[str, list[tuple[str, set[str] | None]]]:
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
                 continue
             if node.func.attr == "emit" and node.args:
+                # Only the brain session's emitter; GStreamer sinks also emit.
+                if _receiver_tail(node) not in {"s", "self", "session"}:
+                    continue
                 kind = _const(node.args[0])
             elif node.func.attr == "request" and len(node.args) >= 2:
+                # Session requests are request(key, event, ...); D-Bus portal
+                # calls are request("MethodName", signature, ...).
+                first = _const(node.args[0])
+                if first is not None and first[:1].isupper():
+                    continue
                 kind = _const(node.args[1])
             else:
                 continue
