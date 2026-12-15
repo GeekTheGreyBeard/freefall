@@ -317,6 +317,17 @@ mod tests {
             [40, 30, 20, 30]);
     }
 
+    fn wait_for_window(target: TargetBinding, deadline: Instant) -> [f64; 4] {
+        loop {
+            assert_eq!(binding(target.pid), Some(target), "test app exited");
+            if let Some(window) = list_windows().into_iter().find(|w| w.owner == target && w.on_screen) {
+                return window.rect;
+            }
+            assert!(Instant::now() < deadline, "no visible window registered for the test app");
+            sleep(Duration::from_millis(100));
+        }
+    }
+
     #[test]
     #[ignore = "read-only check on an existing Kate or Dolphin process"]
     fn qt_read_only() {
@@ -324,9 +335,9 @@ mod tests {
         let process = std::fs::read_to_string(format!("/proc/{pid}/comm")).unwrap();
         assert!(matches!(process.trim(), "kate" | "dolphin"));
         let target = binding(pid).unwrap();
-        let window = list_windows().into_iter().find(|w| w.owner == target && w.on_screen).unwrap();
-        let frame = [window.rect[2] as u32, window.rect[3] as u32];
-        let tree = new_accessibility().unwrap().tree(target, window.rect, frame).unwrap();
+        let region = wait_for_window(target, Instant::now() + Duration::from_secs(7));
+        let frame = [region[2] as u32, region[3] as u32];
+        let tree = new_accessibility().unwrap().tree(target, region, frame).unwrap();
         let (table, _) = element_table(&tree, target, frame);
         println!("{} read-only ax.elements count={} frame={frame:?}", process.trim(), table.len());
         assert!(!table.is_empty());
@@ -348,13 +359,7 @@ mod tests {
             .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/atspi_gtk.py")).spawn().unwrap());
         let target = binding(child.0.id()).unwrap();
         let deadline = Instant::now() + Duration::from_secs(7);
-        let region = loop {
-            if let Some(window) = list_windows().into_iter().find(|w| w.owner == target && w.on_screen) {
-                break window.rect;
-            }
-            assert!(Instant::now() < deadline, "fixture window missing");
-            sleep(Duration::from_millis(100));
-        };
+        let region = wait_for_window(target, deadline);
         let frame = [region[2] as u32, region[3] as u32];
         let stale = TargetBinding { start_time: target.start_time + 1, ..target };
         assert!(ax.tree(stale, region, frame).is_err());

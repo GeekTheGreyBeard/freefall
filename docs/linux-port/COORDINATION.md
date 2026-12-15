@@ -198,3 +198,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   `real_backends()` wiring.
 - Blockers: none.
 - Needs from Rodney: none new.
+
+### 2026-12-15 08:00 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
+- Done (013d29c) — Merged Savant 7189af0, preserving both status histories. Verified the optional Python callback still has only coordinates and cannot authorize target reads.
+- Test evidence — cargo test --locked --manifest-path clients/Cargo.toml passed 48, clients/linux/fixtures/test-atspi.sh passed 2 (.sprint-evidence/recheck.log and recheck-gtk.log). No portal dialog.
+- Next — Repeat native Wayland checks with isolated runtime and session bus.
+- Blockers — Desktop AT-SPI socket remains absent.
+- Needs from Rodney — Desktop accessibility recovery as previously noted.
