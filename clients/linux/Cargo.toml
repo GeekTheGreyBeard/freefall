@@ -1,5 +1,6 @@
 [package]
 name = "freefall-linux"
+default-run = "freefall-linux"
 description = "Freefall client for Linux (X11 and Wayland)"
 version.workspace = true
 edition.workspace = true
@@ -24,8 +25,17 @@ serde_json.workspace = true
 default = ["portal-pipewire"]
 portal-pipewire = []
 
+[[bin]]
+name = "freefall-input"
+path = "src/input/helper.rs"
+
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = "=5.12.0"
-x11rb = { version = "=0.13.2", features = ["composite", "shm", "res"] }
+x11rb = { version = "=0.13.2", features = ["composite", "shm", "res", "xtest", "xinput"] }
 tempfile = "=3.27.0"
 jpeg-encoder = "=0.6.1"
+ashpd = { version = "=0.12.3", default-features = false, features = ["async-std"] }
+futures-lite = "=2.6.1"
+evdev = "=0.13.2"
+serde_json.workspace = true
+async-io = "=2.6.0"

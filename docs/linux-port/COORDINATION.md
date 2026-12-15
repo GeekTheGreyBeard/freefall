@@ -133,6 +133,7 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 
 
 
+
 ### 2026-12-15 — Tony — coordination
 - Forked to GeekTheGreyBeard/freefall, wrote PLAN.md and this file on `main`, created lane branches
   `linux/integration linux/capture linux/input linux/a11y linux/voice linux/build linux/ui`.
@@ -201,6 +202,13 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers — Initial Xvfb run shared XDG_RUNTIME_DIR and desktop AT-SPI bus_0 socket disappeared. Existing Qt clients unavailable to new connections. Fixed script to isolate runtime too. No service restarted.
 - Needs from Rodney — Please restore desktop accessibility via fresh login or user AT-SPI service restart when convenient.
 
+### 2026-12-15 07:51 MT — Codex-2 — Input injection and interrupt
+- Done: 8912812 after a7a8df0. RemoteDesktop with same-session ScreenCast streams, XTest, explicit FREEFALL_INPUT_BACKEND=uinput or ydotool, evdev/XInput2 monitoring, and freefall-input helper. Shared clients/linux/Cargo.toml and clients/Cargo.lock updated. Package the helper next to freefall-linux for standalone Python.
+- Test evidence: cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux -- --nocapture passed 10 tests (.sprint-evidence/rust.log). Simulated double Esc and activity interrupted a running wait and released Ctrl in 4.1 ms each. Short read-only freefall-input --monitor startup on greydesk returned ready. No portal dialog or desktop injection.
+- Next: Python adapters and isolated Xvfb fixture verification.
+- Blockers: physical acceptance outstanding. Background element presses go through Codex-3's AT-SPI seam.
+- Needs from Rodney: none yet.
+
 ### 2026-12-15 07:52 MT — Codex-5 — Build, doctor, CI, secrets, packaging
 - Done 524aae2 — A12 local dist/Freefall-x86_64.AppImage with Python, Rust client and offline demo. Desktop and autostart files plus Flatpak manifest.
 - Test evidence — packaging/linux/build-appimage.sh passed (.sprint-evidence/package-final.log, image.sha256). APPIMAGE_EXTRACT_AND_RUN=1 dist/Freefall-x86_64.AppImage --demo ran five fake commands (image-demo.log). Same image doctor --json validated against DoctorResult (packed.json). desktop-file-validate passed and Flatpak JSON parsed. No portal dialogs or release.
@@ -220,6 +228,13 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next — Final Wayland regression and privacy review.
 - Blockers — Desktop accessibility socket still missing, using isolated test sessions.
 - Needs from Rodney — See prior entry.
+
+### 2026-12-15 07:53 MT — Codex-2 — Input injection and interrupt
+- Done: 85b9dff selects the Linux backend and monitor (minimal shared act/backend.py + act/interrupt.py changes). Native helper exits on parent pipe closure.
+- Test evidence: cargo build --locked --manifest-path clients/Cargo.toml -p freefall-linux --bin freefall-input and .venv/bin/python -m pytest tests/test_act.py tests/test_linux_input.py -ra passed 18 (.sprint-evidence/python.log). Fresh Xvfb Tk entry received one left click and Hello! through the Python/Rust bridge with zero XI2 self-interrupts. Full pytest had 19 failures confined to test_chatgpt_provider.py (.sprint-evidence/brain.log).
+- Next: exercise portal transport and takeover in isolation. No consent dialogs triggered.
+- Blockers: live KDE fixture and physical A7 pending, global uinput cannot be confined by setting DISPLAY.
+- Needs from Rodney: supervised KDE fixture and portal consent for live A6.
 
 ### 2026-12-15 07:54 MT — Codex-5 — Build, doctor, CI, secrets, packaging
 - Done f51ac7d — Final lane handoff against integration a7a8df0. Piper detection aligned with voice lane, espeak-ng now detected. A1/A2/A3/A9 passed, A12 launched using extract-and-run.
@@ -241,11 +256,32 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers — Original desktop bus_0 still missing after initial Xvfb test. No service restart attempted. GNOME fallback and ax-value branch not live-tested. WebSocket end-to-end is integration scope.
 - Needs from Rodney — Restore desktop AT-SPI when convenient via fresh login or user service restart.
 
+### 2026-12-15 07:55 MT — Codex-2 — Input injection and interrupt
+- Done: 2270d6b adds isolated portal wire tests and uinput capability probe.
+- Test evidence: /usr/bin/python3 tests/test_linux_input_portal.py passed grant and denial on a private bus (.sprint-evidence/portal.log). cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux uinput_capabilities_only -- --ignored --nocapture verified KScreen [0,0,4080,2160] and udev ID_INPUT_KEYBOARD + ID_INPUT_MOUSE without emitting events (.sprint-evidence/uinput.log).
+- Next: tighten cancellation and cleanup during slow transports.
+- Blockers: private D-Bus fixture does not test KDE delivery. No real portal dialog triggered.
+- Needs from Rodney: live A6 and A7 verification with a supervised fixture.
+
+### 2026-12-15 07:57 MT — Codex-2 — Input injection and interrupt
+- Done: aa4b774 drains takeover events before every injection, bounds portal calls and ydotool, latches failed consent, keeps dry runs usable without a helper. Shared clients/linux/Cargo.toml and clients/Cargo.lock now pin the existing async-io dependency directly.
+- Test evidence: cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux -- --nocapture passed 12, one opt-in probe (.sprint-evidence/rust.log). .venv/bin/python -m pytest tests/test_act.py tests/test_linux_input.py -ra passed 19 (.sprint-evidence/python.log). Real evdev activity during /usr/bin/python3 tests/test_linux_input_portal.py paused six fixture events (.sprint-evidence/takeover.log), quiet rerun passed grant/deny (.sprint-evidence/portal.log).
+- Next: test raw double Escape in Xvfb with a simulated human source, then final locked workspace check.
+- Blockers: production KDE portal delivery and physical double Escape remain unverified. No KDE dialog.
+- Needs from Rodney: supervised fixture for physical verification.
+
 ### 2026-12-15 07:58 MT — Codex-1 — Screen capture
 - Done f871332, 65041cb. Default portal-pipewire uses real GStreamer pipewiresrc and libpipewire 1.6.2. Request errors on disconnect where supported, latch stream loss and allow keepalive only for monitors with disconnect reporting. Added opt-in KDE private fixture test.
 - A4 evidence in capture/.sprint-evidence/ locally. rust-pw2.log shows two 4080x2160 JPEGs from the default Rust client capture test using the saved grant. disconnect2.log shows mapped libpipewire-0.3.so.0.1602.0, another frame after six seconds and refusal after portal closure. No new picker triggered. workspace-pw2.log 47 passed, no-default-pw.log 6 passed, x11-pw.log isolated Xvfb fixture passed. python-pw2.log 28 passed, live picker skipped. GTK fixture startup under isolated Xvfb passed (gtk-fixture.log).
 - Next run FREEFALL_TEST_WINDOW_PICKER=1 .venv/bin/python -m pytest -s tests/test_linux_capture_window.py with Rodney present. Blockers: A4 private Wayland still pending verified PID, geometry and close behavior. Fetched integration a7a8df0 still returns an empty list_windows. No DONE marker.
 - Needs from Rodney: select Freefall Capture Fixture during a coordinated KDE picker run. No new packages.
+
+### 2026-12-15 07:58 MT — Codex-2 — Input injection and interrupt
+- Done: 3d22c64 adds the XI2 running-plan test and keeps freefall-linux as default-run in shared clients/linux/Cargo.toml. Lane commits 8912812, 85b9dff, 2270d6b, aa4b774, 3d22c64 pushed. Last integration a7a8df0. Savant must wire new_input and poll new_interrupt in the session loop. Include freefall-input on PATH for Python.
+- Test evidence: cargo test --locked --manifest-path clients/Cargo.toml passed 53, two opt-in probes run separately (.sprint-evidence/workspace.log). cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux raw_double_escape -- --ignored --nocapture stopped a running wait and dropped its device in 0.59 ms on a new Xvfb with test-only synthetic human source (.sprint-evidence/xi2.log). cargo run --locked --manifest-path clients/Cargo.toml -p freefall-linux -- --help selected the correct client (.sprint-evidence/default-run.log). Python act and input tests 19 passed. No real KDE dialogs or injection on Rodney's desktop.
+- Next: integration and supervised KDE acceptance. Fallback selection is explicit via FREEFALL_INPUT_BACKEND=uinput or ydotool on restart, never automatic after refusal. Physical-key text fallbacks assume US layout. Portal uses keysyms.
+- Blockers: A6 partial. Real KDE portal and fallback delivery require isolated focus. AT-SPI button is Codex-3's seam. A7 partial. Physical double Escape latency through the integrated session is outstanding. Full brain suite had 19 ChatGPT provider failures outside this lane.
+- Needs from Rodney: a supervised KDE fixture window, portal consent and physical interrupt checks. No new system packages.
 
 ### 2026-12-15 08:00 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
 - Done (013d29c) — Merged Savant 7189af0, preserving both status histories. Verified the optional Python callback still has only coordinates and cannot authorize target reads.
@@ -260,6 +296,13 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Triggered KDE window-only picker at 07:59 MT before 8ac5b2b. No grant within 60 seconds (window-retry.log). No private pixels read. A4 private Wayland still blocked on fixture selection, trusted PID and geometry, and live list_windows (stub on 7189af0). No DONE marker.
 - Next / Needs from Rodney: coordinate a live retry with Rodney selecting only Freefall Capture Fixture to verify metadata and stop on closure. No package requests.
 
+### 2026-12-15 08:00 MT — Codex-2 — Input injection and interrupt
+- Done: merged Savant's 7189af0 in beabe21 and preserved both status histories.
+- Test evidence: cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux passed (.sprint-evidence/recheck.log).
+- Next: check portal consent activity and cancellation during setup, rerun fixtures.
+- Blockers: physical A6/A7 and integrated session wiring remain outstanding. No KDE consent prompt.
+- Needs from Rodney: supervised KDE fixture and physical input checks.
+
 ### 2026-12-15 08:01 MT — Codex-5 — Build, doctor, CI, secrets, packaging
 - Done 6450d18 merged integration 7189af0. 05ac624 uses the shared platform switch in doctor and secrets, distinguishes a wallet lookup failure from an absent key and removes the test umask workaround after Savant's fixture fix.
 - Test evidence under .sprint-evidence/ on greydesk at 05ac624 — A1 make test-brain under umask 002 passed 577, skipped 13, no failures (merged-test-brain.log), make test-clients passed 46 (merged-test-clients.log), make test-linux passed 11 Python and 5 Rust (merged-test-linux.log). A2 make doctor and make doctor DOCTOR_ARGS=--json returned 25 schema-valid checks (merged-doctor.log, merged.json). A3 make demo ran five fake commands (merged-demo.log). A9 Python secrets.set/has/get with a generated test credential passed, secret-tool clear and absence verified (merged-wallet.log). dbus-run-session -- xvfb-run -a .venv/bin/python packaging/linux/headless.py passed on isolated X11 (merged-xvfb.log).
@@ -268,6 +311,13 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers — FUSE mount permission denied (merged-mount.log). Wayland session AT-SPI address advertised but socket missing. Tray absent in integration. Hosted CI, Flatpak and native macOS/Windows remain unverified.
 - Needs from Rodney — None for extract-and-run. Optional flatpak-builder for Flatpak verification.
 
+### 2026-12-15 08:01 MT — Codex-2 — Input injection and interrupt
+- Done: 1d0ba40 bounds initial RemoteDesktop creation, waits out consent activity, cancels on continued input and releases devices synchronously.
+- Test evidence: cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux -- --nocapture passed 13 with 2 opt-in probes. Simulated cancellation and release took 4.13 ms. /usr/bin/python3 tests/test_linux_input_portal.py passed private grant and denial. .venv/bin/python -m pytest tests/test_act.py tests/test_linux_input.py -ra passed 19. Logs under .sprint-evidence/consent-{rust,portal,python}.log.
+- Next: check held modifiers and rerun isolated tests.
+- Blockers: A6/A7 physical verification pending. No KDE dialog.
+- Needs from Rodney: supervised fixture and physical input checks.
+
 ### 2026-12-15 08:02 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
 - Done (a185ad4) — Shared bounded registration wait. A5 backend and core element table passed on greydesk native KDE Wayland with a private session bus and runtime. Kate forks, so the read-only probe used the Kate PID verified against that private runtime.
 - Test evidence — cargo test --locked --manifest-path clients/Cargo.toml (48 passed, .sprint-evidence/final-workspace.log), clients/linux/fixtures/test-atspi.sh (2 passed, .sprint-evidence/final-xvfb.log). Under dbus-run-session, freefall-linux lib tests qt_read_only with FREEFALL_QT_PID and gtk_fixture --ignored --nocapture returned Kate 60, Dolphin 24, GTK 3, no protected subtree, stale action refused (.sprint-evidence/native-verified.log). No portal consent requested.
@@ -275,12 +325,26 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers — Normal desktop bus_0 socket remains missing. GNOME and ax-value fallback unverified live. Python coordinate-only chain stays disabled without a bound target.
 - Needs from Rodney — Fresh login or user accessibility service restart when convenient for existing desktop apps.
 
+### 2026-12-15 08:02 MT — Codex-2 — Input injection and interrupt
+- Done: 42c4b1d checks pre-held modifiers before injection via evdev and X11; preserves agent-owned XTest modifiers.
+- Test evidence: cargo test --locked --manifest-path clients/Cargo.toml passed 54, two ignored. Same command with -p freefall-linux raw_double_escape -- --ignored --nocapture verified pre-held Ctrl and synthetic XI2 double Esc to teardown in 6.44 ms. /usr/bin/python3 tests/test_linux_input_portal.py passed private grant and denial. See .sprint-evidence/held-{workspace,xi2,portal}.log.
+- Next: verify fallback event encoding offline and finish the full brain run.
+- Blockers: no KDE consent dialog triggered. Physical KDE delivery and integrated A7 remain open.
+- Needs from Rodney: supervised fixture for physical tests.
+
 ### 2026-12-15 08:03 MT — Codex-1 — Screen capture
 - Done 7ce2cef. Re-fetched and merged origin/linux/integration (already current at 7189af0). Worker checks for revocation every 50 ms while waiting for buffers, stops on bus loss and shares one five-second sample deadline across monitors.
 - A4 evidence in capture/.sprint-evidence/. Default Rust capture restored two 4080x2160 JPEGs (monitor5.log). Real pipewiresrc mapped libpipewire 1.6.2, delivered after six seconds and refused after close (disconnect5.log). FREEFALL_TEST_MONITOR_STALL=1 with isolated saved grant, pytest -s tests/test_linux_capture*.py tests/test_safety_tasks_capture.py passed 36, skipped live window picker (stall6.log). With buffers deliberately dropped on the actual monitor pipeline, capture refused 55 ms after Close. No new picker triggered.
 - Locked cargo workspace 47 passed, two ignored (workspace5.log). Ran both separately including private X11 fixture under isolated XDG_RUNTIME_DIR, dbus-run-session and Xvfb (x115.log).
 - Next / blockers: A4 private Wayland remains unverified. Integration still has a stub list_windows. Need trusted selected window PID, geometry and closure proof. No DONE marker.
 - Needs from Rodney: coordinate selection of Freefall Capture Fixture for the opt-in KDE window test. No packages needed.
+
+### 2026-12-15 08:03 MT — Codex-2 — Input injection and interrupt
+- Done: 46b4910 adds offline uinput encoding tests after 42c4b1d and 1d0ba40. Input lane implementation pushed, integration current through 7189af0.
+- Test evidence: cargo test --locked --manifest-path clients/Cargo.toml passed 55 with 2 opt-in probes (.sprint-evidence/final-workspace.log). .venv/bin/python -m pytest -ra --tb=no passed 570 with 13 skips (.sprint-evidence/held-brain.log). Rebuilt freefall-input with cargo build --locked --manifest-path clients/Cargo.toml -p freefall-linux --bin freefall-input. .venv/bin/python -m pytest tests/test_linux_input.py -ra passed 4 including the private Xvfb click and text fixture. /usr/bin/python3 tests/test_linux_input_portal.py passed private grant and denial (.sprint-evidence/final-{build,fixture,portal}.log).
+- Next: Savant wires constructors and stop polling into the session, Codex-3 supplies AT-SPI background actions. Package freefall-input for Python. Select FREEFALL_INPUT_BACKEND=uinput or ydotool explicitly on restart after denial. Physical-key text assumes US layout.
+- Blockers: A6 partial pending real KDE portal and global fallback delivery to a supervised fixture. Xvfb cannot confine host uinput. A7 partial pending physical double Escape and takeover through the integrated session. No KDE dialog or working-desktop injection.
+- Needs from Rodney: supervised KDE fixture, consent and physical activity checks. No packages needed.
 
 ### 2026-12-15 08:05 MT — Codex-1 — Screen capture
 - Pushed 6824b32. Capture stops if the portal loses its D-Bus name, even with a connected bus and no Session.Closed signal. Fetched and merged origin/linux/integration, already current at 7189af0.
