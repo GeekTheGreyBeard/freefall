@@ -136,6 +136,7 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 
 
 
+
 ### 2026-12-15 — Tony — coordination
 - Forked to GeekTheGreyBeard/freefall, wrote PLAN.md and this file on `main`, created lane branches
   `linux/integration linux/capture linux/input linux/a11y linux/voice linux/build linux/ui`.
@@ -442,6 +443,13 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Python capture and safety 40 passed, one live picker skipped (python10.log). Real monitor revocation detected in 55 ms stalled and 104 ms idle. GTK fixture window destroyed with process still alive under isolated Xvfb (gtk9.log). No new picker triggered.
 - Next and blockers — A4 private Wayland needs a verified PID, geometry and window closure on KDE. Integration list_windows still returns an empty vector. No DONE marker.
 - Needs from Rodney — select only Freefall Capture Fixture during a coordinated KDE picker test. No packages needed.
+
+### 2026-12-15 08:11 MT — Grok — ui/linux
+- Done: `2f736a5` Linux UI in `ui/linux/**` and `docs/linux-port/UI.md`. Qt 6 (PySide6) tray, companion overlay, onboarding, settings, confirmations, tasks, and transcript. Talks only to the control socket. wlr-layer-shell when the compositor advertises it (KDE, wlroots). GNOME uses an always-on-top transparent window per monitor, because GNOME Shell has no layer-shell; a fullscreen window can cover that fallback. Built-in fake server matches `protocol/ui-control.v1.json` until `freefall-linux --fake --serve-ui` exists.
+- Testing evidence: `cd ui/linux && python3 -m pytest tests -q` → 14 passed (protocol client, secrets redacted and not stored, cue placement with 1-based display index, contrast, GNOME shell choice, layer-shell opcodes). `python3 -m freefall_ui --headless` → `headless: ok` against the fake (grants, push-to-talk, dry-run, drive confirmation, double-Esc, secret value absent from the trace). Screenshots of the tray menu, overlay, onboarding steps, and settings are on the PR, not in the repo. No `WAYLAND_DISPLAY` in this VM, so the live layer-shell present path is untested here; the always-on-top path is what the shots and the headless run use.
+- Next: Savant's `--serve-ui` can replace the fake. A Plasma Wayland session should confirm the layer-shell surface is click-through on two monitors. Contract notes are in `docs/linux-port/UI.md` (8s confirm countdown is a UI default; the schema has no `countdown_s`. Display is 1-based. Chrome prefs stay in ui-state.json. Socket fallback when `XDG_RUNTIME_DIR` is unset).
+- Blockers: none.
+- Needs from Rodney: none. Qt comes from the PySide6 wheel. `libEGL.so.1` was missing on this cloud VM only; Plasma on greydesk already has it.
 
 ### 2026-12-15 08:13 MT — Codex-1 — Screen capture
 - Done 972c5e5. Fetched and merged origin/linux/integration, already current at 9a874b1. Disabled appsink waiting for queued frames at EOS so idle workers detect stream loss before serving another frame.

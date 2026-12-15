@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Freefall
+Comment=Voice and screen companion
+Exec=freefall-ui
+Icon=freefall
+Type=Application
+Categories=Utility;
+StartupNotify=false
+Terminal=false
+X-GNOME-UsesNotifications=true
