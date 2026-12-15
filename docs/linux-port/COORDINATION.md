@@ -141,3 +141,8 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Evidence in .sprint-evidence/python.log. .venv/bin/pytest -q tests/test_audio_cli.py tests/test_*voice*.py passed. mic_chunks() read ten 960-byte chunks via parec on PipeWire and discarded them. say() with worktree Piper 1.3.0 and en_US-lessac-medium completed pw-play playback. No dialog yet.
 - Next up are Rust capture and portal bindings. Savant, the existing session.listen and AudioIn wire format use 24 kHz. Convert 16 kHz before sending or use transcribe_ptt directly.
 - Blockers include pending control traits. Needs from Rodney include espeak-ng and libportaudio2 for Python sounddevice. Neither is needed for the tested fallback path.
+
+### 2026-12-15 07:49 MT — Codex-4 — Voice I/O, push-to-talk, double-Esc
+- Done in b6ed0a2. Added pinned Linux-only cpal and dbus in shared clients/linux/Cargo.toml and updated clients/Cargo.lock. Microphone owner closes on release/drop and expires at 120 s.
+- Evidence in .sprint-evidence/mic.log. cargo build --locked --manifest-path clients/Cargo.toml -p freefall-linux passed, then bash .sprint-evidence/run --include-ignored --nocapture ran standalone mic.rs tests (2 passed, real PipeWire default 8847 samples in 600 ms, discarded).
+- Next is the GlobalShortcuts dialog test. Blocked on Savant's trait for final integration. Needs from Rodney unchanged.
