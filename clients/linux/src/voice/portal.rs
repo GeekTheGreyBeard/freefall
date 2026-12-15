@@ -5,7 +5,7 @@ use dbus::blocking::Connection;
 use dbus::message::MatchRule;
 use freefall_client_core::safety::KillSwitch;
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const DESKTOP: &str = "org.freedesktop.portal.Desktop";
 const ROOT: &str = "/org/freedesktop/portal/desktop";
@@ -57,6 +57,39 @@ fn options(items: &[(&str, &str)]) -> PropMap {
     map
 }
 
+fn timestamp() -> u128 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis()
+}
+
+// a(sa{sv}) is decoded dynamically inside the response variant. Never
+// substitute preferred_trigger for a compositor assignment.
+fn assigned(result: &PropMap) -> Result<bool, String> {
+    let shortcuts = result.get("shortcuts").and_then(|v| v.0.as_iter()).ok_or(FAILED)?;
+    let mut talk = false;
+    let mut stop = false;
+    for shortcut in shortcuts {
+        let mut fields = shortcut.as_iter().ok_or(FAILED)?;
+        let id = fields.next().and_then(|v| v.as_str()).ok_or(FAILED)?;
+        let mut props = fields.next().and_then(|v| v.as_iter()).ok_or(FAILED)?;
+        let mut description = None;
+        let mut trigger = None;
+        while let Some(key) = props.next() {
+            let value = props.next().ok_or(FAILED)?.as_str();
+            match key.as_str() {
+                Some("description") => description = value,
+                Some("trigger_description") => trigger = value,
+                _ => {}
+            }
+        }
+        eprintln!("unix_ms={} id={id:?} description={description:?} trigger_description={trigger:?}", timestamp());
+        if trigger.is_some_and(|s| !s.trim().is_empty() && !s.trim().eq_ignore_ascii_case("none")) {
+            talk |= id == "talk";
+            stop |= id == "stop";
+        }
+    }
+    Ok(talk && stop)
+}
+
 pub(super) struct Portal {
     bus: Connection,
     owner: String,
@@ -99,6 +132,9 @@ impl Portal {
                     continue;
                 }
                 self.bus.remove_match(token).map_err(|_| FAILED)?;
+                if matches!(method, "BindShortcuts" | "ListShortcuts") {
+                    eprintln!("unix_ms={} {method} code={code} results={result:?}", timestamp());
+                }
                 return match code {
                     0 => Ok(result),
                     1 => Err("Shortcut setup was cancelled in KDE.".into()),
@@ -170,8 +206,9 @@ impl Portal {
             self.bus
                 .add_match(
                     rule,
-                    move |(path, id, _, _): (Path, String, u64, PropMap), _, _| {
+                    move |(path, id, portal_time, _): (Path, String, u64, PropMap), _, _| {
                         if path == active {
+                            eprintln!("unix_ms={} {signal} id={id:?} portal_timestamp={portal_time}", timestamp());
                             let now = start.elapsed().as_secs_f64();
                             if let Some(event) = state.lock().unwrap().change(&id, down, now) {
                                 if event == Event::Stop {
@@ -201,23 +238,19 @@ impl Portal {
                 ]),
             ),
         ];
-        let result = self.request(
+        let bound = self.request(
             "BindShortcuts",
             (
-                session,
+                session.clone(),
                 shortcuts,
                 "",
                 options(&[("handle_token", "freefall_bind")]),
             ),
-        )?;
-        let bound = result
-            .get("shortcuts")
-            .and_then(|v| v.0.as_iter())
-            .ok_or(FAILED)?;
-        let ids: Vec<_> = bound
-            .filter_map(|v| v.as_iter()?.next()?.as_str())
-            .collect();
-        if !ids.contains(&"talk") || !ids.contains(&"stop") {
+        );
+        let listed = self.request("ListShortcuts", (session, options(&[("handle_token", "freefall_list")])));
+        let bound = bound.as_ref().map_err(Clone::clone).and_then(assigned);
+        let listed = listed.as_ref().map_err(Clone::clone).and_then(assigned);
+        if !bound? || !listed? {
             return Err(
                 "Assign Freefall talk and stop keys in KDE System Settings → Shortcuts.".into(),
             );

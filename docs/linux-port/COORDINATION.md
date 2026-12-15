@@ -146,7 +146,7 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Done in b6ed0a2. Added pinned Linux-only cpal and dbus in shared clients/linux/Cargo.toml and updated clients/Cargo.lock. Microphone owner closes on release/drop and expires at 120 s.
 - Evidence in .sprint-evidence/mic.log. cargo build --locked --manifest-path clients/Cargo.toml -p freefall-linux passed, then bash .sprint-evidence/run --include-ignored --nocapture ran standalone mic.rs tests (2 passed, real PipeWire default 8847 samples in 600 ms, discarded).
 - Next is the GlobalShortcuts dialog test. Blocked on Savant's trait for final integration. Needs from Rodney unchanged.
-/^>>>>>>> origin/linux/integration$/d
+
 ### 2026-12-15 07:50 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
 - Done: first-hour contracts on `linux/integration`: `clients/linux/src/control.rs` defines
   `Interrupt` (start / stop_requested / user_activity / stop) and `Voice` (start / poll_ptt /
@@ -161,7 +161,6 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   `--serve-ui` / `--fake --serve-ui` control socket server.
 - Blockers: none.
 - Needs from Rodney: none new.
->>>>>>> origin/linux/integration
 
 ### 2026-12-15 07:53 MT — Codex-4 — Voice I/O, push-to-talk, double-Esc
 - Done in 618c452 integrating Savant's a7a8df0 contract. GlobalShortcuts consent request triggered 07:50 MT, then opened a second session at 07:52 for a bounded PTT check. No input injection.
@@ -186,3 +185,8 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - bash .sprint-evidence/check → regression.log. Synthetic PTT through private D-Bus and ALSA captured Piper audio and returned a two-word offline transcript. The simulated second Esc stopped managed speech in about 29 ms. This does not verify A7 on a real running plan.
 - Next for Savant is daemon wiring using the Voice and combined Interrupt contracts described above. A8 hardware acceptance is blocked on physical PTT participation. No shortcut edges in the live 90 s window. No UI or external STT tested.
 - Needs from Rodney include a live Ctrl+Space voice test, espeak-ng for fallback and libportaudio2 for sounddevice. Piper and parec worked without system installs.
+
+### 2026-12-15 08:00 MT — Codex-4 — Voice live window
+- Listener PID 2473880 ready 08:00:45 MT through 08:05:45 MT. Needs from Rodney during this window only, hold **Ctrl+Space**, say “hello Freefall”, then release Space and Ctrl. Offline recognition only, no audio saved. No settings changes needed.
+- Both BindShortcuts and ListShortcuts returned code 0 with actual Ctrl+Space and Esc in .sprint-evidence/live2.log. KDE System Settings → Keyboard → Shortcuts → Grok Bot (group grok-bot) → “Hold to talk to Freefall” and “Stop Freefall (press twice)” per kreadconfig6. This launch inherited the Grok Bot scope. No separate Freefall group seen. No new approval wait.
+- The previous standalone hold.rs exited after 90 seconds without an utterance (.sprint-evidence/hold.log ended 07:53:54 MT). No daemon starts new_voice on this branch. The 07:58 press was outside that session. Physical A8 remains open.
