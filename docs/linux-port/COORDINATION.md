@@ -135,3 +135,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Forked to GeekTheGreyBeard/freefall, wrote PLAN.md and this file on `main`, created lane branches
   `linux/integration linux/capture linux/input linux/a11y linux/voice linux/build linux/ui`.
 - Started Savant and Codex-1..5 on greydesk. Grok (UI) is launched separately on `linux/ui`.
+
+### 2026-12-15 07:47 MT — Codex-5 — Build, doctor, CI, secrets, packaging
+- Done f36fcad — Linux installer, extras and Make targets. A3 passed.
+- Test evidence — make linux and make demo exited 0, five fake commands succeeded (.sprint-evidence/linux.log and demo.log). No portal dialogs.
+- Next — Check A1 failures, implement doctor and secret storage.
+- Blockers — Tray absent in integration.
+- Needs from Rodney — None.

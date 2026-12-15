@@ -214,10 +214,6 @@ APP_PROVIDERS = {"openrouter": "openrouter", "openai": "openai", "anthropic": "a
 APP_KEYS_ENV = "FREEFALL_APP_KEYS"
 
 
-def app_keychain_service() -> str:
-    return os.environ.get("FREEFALL_KEYCHAIN_SERVICE") or APP_ID
-
-
 def _run_quiet(argv: list[str]):
     import subprocess
 
@@ -240,8 +236,9 @@ def app_selection(run=_run_quiet) -> tuple[str | None, bool | None]:
     account = KEY_ENV_FOR.get(APP_PROVIDERS.get(name.lower(), ""))
     if account is None:
         return name, None
-    k = run(["/usr/bin/security", "find-generic-password", "-s", app_keychain_service(), "-a", account])
-    return name, (None if k is None else k.returncode == 0)
+    from .secrets import keychain_present
+
+    return name, keychain_present(account, run)
 
 
 def selected_key_report(cfg: Config, app_provider: str | None, app_key_saved: bool | None) -> list[str]:
