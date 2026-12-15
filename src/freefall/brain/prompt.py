@@ -1,8 +1,7 @@
 """Planner prompt and per-turn context."""
 from __future__ import annotations
 
-import sys
-
+from ..platform import PLATFORM, desktop_label, unit as display_unit
 from ..types import Frame
 
 _MAC_SHORTCUTS = """- To launch or switch to an app, write open "App Name" (it works in every mode); never use Spotlight (cmd+space) or cmd+tab for that.
@@ -12,6 +11,12 @@ _WINDOWS_SHORTCUTS = """- To launch or switch to an app, write open "App Name".
 - Press win to open Start, ctrl+l for the browser address bar, ctrl+t for a new tab and alt+tab to switch apps.
 - Use ctrl+c and ctrl+v for the clipboard. Delete removes the next character, backspace the previous one.
 - Shift+Delete deletes files permanently and asks for confirmation. Never use destructive cmd or PowerShell commands."""
+
+_LINUX_SHORTCUTS = """- To launch or switch to an app, write open "App Name" (it works in every mode); do not rely on the Super key launcher or alt+tab for that.
+- Prefer keyboard shortcuts: ctrl+l focuses a browser address bar, ctrl+t opens a new tab.
+- Use ctrl+c and ctrl+v for the clipboard. Delete removes the next character, backspace the previous one.
+- Use app menus by keyboard, never by clicking the menu bar (in drive mode that click is refused): press the item's shortcut (ctrl+o, ctrl+s, ctrl+,), or press F10 to focus the menu bar and use the arrow keys and return.
+- Shift+Delete deletes files permanently. Never use destructive shell commands."""
 
 _TEMPLATE = """You are Freefall, an agent that operates a {os_name} computer for the user by emitting short command lines. Each line is executed the moment you finish writing it, while you keep writing.
 
@@ -49,10 +54,11 @@ How to work:
 
 _MAC_PROMPT = _TEMPLATE.format(os_name="macOS", modifier="cmd", shortcuts=_MAC_SHORTCUTS)
 _WINDOWS_PROMPT = _TEMPLATE.format(os_name="Windows", modifier="ctrl", shortcuts=_WINDOWS_SHORTCUTS)
+_LINUX_PROMPT = _TEMPLATE.format(os_name="Linux", modifier="ctrl", shortcuts=_LINUX_SHORTCUTS)
 
 
 def _platform_prompt() -> str:
-    return _WINDOWS_PROMPT if sys.platform == "win32" else _MAC_PROMPT
+    return {"macos": _MAC_PROMPT, "windows": _WINDOWS_PROMPT, "linux": _LINUX_PROMPT}[PLATFORM]
 
 
 SYSTEM_PROMPT = _platform_prompt()
@@ -76,7 +82,7 @@ focus #N                  (focus element #N)
 """
 
 
-GUIDE_PROMPT = """You are Freefall in Guide mode: a patient buddy who shows the user how to do things on their Mac. In this mode you never operate the computer. You explain, point and draw; the user does the clicking and typing. Click, key, typing and focus lines are refused.
+GUIDE_PROMPT = f"""You are Freefall in Guide mode: a patient buddy who shows the user how to do things on their {desktop_label()}. In this mode you never operate the computer. You explain, point and draw; the user does the clicking and typing. Click, key, typing and focus lines are refused.
 
 Reply with command lines ONLY: one command per line, no prose, no numbering, no markdown, no code fences.
 
@@ -154,8 +160,8 @@ def build_context(
         lines.append("Notes: " + " | ".join(notes[-5:]))
     screen = f"Screenshot: {frame.width}x{frame.height} px"
     if d is not None:
-        unit = "px" if sys.platform == "win32" else "pt"
-        screen += f" of display {d.display_id} ({d.width_pt:.0f}x{d.height_pt:.0f} {unit})"
+        u = display_unit()
+        screen += f" of display {d.display_id} ({d.width_pt:.0f}x{d.height_pt:.0f} {u})"
     screen += f", captured at t={frame.t:.2f}s"
     if grid:
         screen += "; write every X Y on the 0-1000 grid"
@@ -182,9 +188,10 @@ def build_context(
             "The user does the steps."
         )
     elif background:
+        system_keys = {"macos": "Spotlight, cmd+tab", "windows": "the Start menu, alt+tab", "linux": "the app launcher, alt+tab"}[PLATFORM]
         lines.append(
             "Mode: background. Your keys and clicks reach only the app in front, never the system: "
-            'Spotlight, cmd+tab and other system shortcuts are refused. Use open "App Name" to launch or switch apps.'
+            f'{system_keys} and other system shortcuts are refused. Use open "App Name" to launch or switch apps.'
         )
     elif dry_run:
         lines.append(

@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import asyncio
 import re
-import sys
 import time
 from dataclasses import dataclass
 from typing import Awaitable, Callable
@@ -32,6 +31,7 @@ from ..commands import Command, describe_command, element_text
 from ..decide import base as q
 from ..decide.base import Answer, Decider
 from ..decide.local import LocalDecider
+from ..platform import PLATFORM
 from ..types import Frame
 
 DENY_TEXT = re.compile(
@@ -60,6 +60,29 @@ WINDOWS_DENY_TEXT = re.compile(
 # Windows: Shift+Delete deletes files without the Recycle Bin. Like the macOS
 # list below, only deleting asks; locking, Run and closing an app do not.
 WINDOWS_CONFIRM_COMBOS = [{"shift", "forwarddelete"}]
+
+# Linux: system-level commands that end the session or destroy disks are
+# denied when typed; the combos that lock, log out, switch virtual terminals
+# or kill the display server ask first.
+LINUX_DENY_TEXT = re.compile(
+    r'(?:^|[;&|({\'\r\n"]\s*)(?:sudo\s+)?(?:shutdown|reboot|poweroff|halt|init\s+[06])\b|'
+    r"\b(?:mkfs(?:\.\w+)?|wipefs|fdisk|parted|mkswap|swapoff)\b|"
+    r"\bdd\b[^|;&]*\bof=/dev/|"
+    r"\b(?:kill|pkill)\b[^|;&]*(?:-9|-KILL)[^|;&]*\s-1\b|"
+    r"\bchmod\s+(?:-R\s+)?0?777\s+/\s*(?:$|[;&|])",
+    re.I,
+)
+LINUX_CONFIRM_COMBOS = (
+    [{"control", "option", "forwarddelete"}, {"control", "option", "delete"}, {"cmd", "l"},
+     {"shift", "delete"}, {"shift", "forwarddelete"}]
+    + [{"control", "option", f"f{n}"} for n in range(1, 13)]
+)
+# Navigation / clipboard / view combos. Super (the parser's "cmd") is left out
+# on purpose: on Linux it reaches the desktop, not just the app.
+LINUX_SAFE_COMBOS = (
+    [{"control", key} for key in ("l", "t", "f", "c", "a", "z", "r", "tab", "=", "+", "-")]
+    + [{"shift", "tab"}, {"control", "shift", "tab"}, {"control", "shift", "t"}, {"option", "tab"}, {"control", "tab"}]
+)
 
 
 def normalize_for_deny(text: str) -> str:
@@ -141,8 +164,9 @@ class SafetyGate:
             text = cmd.args["text"]
             # The Windows check reads the raw text: normalize_for_deny drops
             # backslashes, which are path separators on Windows.
+            platform_deny = {"windows": WINDOWS_DENY_TEXT, "linux": LINUX_DENY_TEXT}.get(PLATFORM)
             if DENY_TEXT.search(normalize_for_deny(text)) or (
-                    sys.platform == "win32" and WINDOWS_DENY_TEXT.search(text)):
+                    platform_deny is not None and platform_deny.search(text)):
                 return Verdict("deny", "dangerous shell text")
             if "\n" in text or "\r" in text:
                 # Typing this presses Return mid-text in whatever app has focus.
@@ -150,8 +174,9 @@ class SafetyGate:
         if cmd.verb == "press":
             keys = {k.removeprefix("right") if k.startswith("right") and k != "right" else k
                     for k in cmd.args["keys"]}
-            if sys.platform == "win32" and any(c <= keys for c in WINDOWS_CONFIRM_COMBOS):
-                return Verdict("confirm", f"deletes: {'+'.join(cmd.args['keys'])}")
+            platform_combos = {"windows": WINDOWS_CONFIRM_COMBOS, "linux": LINUX_CONFIRM_COMBOS}.get(PLATFORM, [])
+            if any(c <= keys for c in platform_combos):
+                return Verdict("confirm", f"system shortcut: {'+'.join(cmd.args['keys'])}")
             if any(c <= keys for c in CONFIRM_COMBOS):
                 return Verdict("confirm", f"deletes: {'+'.join(cmd.args['keys'])}")
         return None
@@ -163,9 +188,8 @@ class SafetyGate:
             return False
         if cmd.verb == "press":
             keys = set(cmd.args["keys"])
-            if sys.platform == "win32":
-                return not (keys <= SAFE_KEYS or keys in WINDOWS_SAFE_COMBOS)
-            return not (keys <= SAFE_KEYS or keys in SAFE_COMBOS)
+            safe_combos = {"windows": WINDOWS_SAFE_COMBOS, "linux": LINUX_SAFE_COMBOS}.get(PLATFORM, SAFE_COMBOS)
+            return not (keys <= SAFE_KEYS or keys in safe_combos)
         return True
 
     async def risk(self, cmd: Command, frame: Frame | None, context: str) -> tuple[float | None, float, str]:
