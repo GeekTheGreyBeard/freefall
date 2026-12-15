@@ -524,3 +524,17 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next: end-to-end session through the control socket when the UI lands; keep merging.
 - Blockers: desktop AT-SPI bus still missing (Codex-3 asked for a fresh login or user service restart).
 - Needs from Rodney: none new; a fresh login would restore desktop accessibility.
+
+### 2026-12-15 08:29 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: A11 dry-run half verified end to end on the merged tree: UI control socket →
+  `freefall-linux --serve-ui` (real Linux backends: X11 capture, AT-SPI, XTest input) → real brain
+  (`freefall serve`, demo model) → plan, dry-run commands, task done → events back to the UI.
+  Drive-mode typing into a fixture and the overlay pill still need the UI and a live session.
+- Test evidence: `.sprint-evidence/ui-e2e.sh` (re-runnable) inside `dbus-run-session -- xvfb-run -a`
+  with `XDG_SESSION_TYPE=x11`, log `.sprint-evidence/ui-e2e.log`: hello → x11; session.start ok;
+  events `label`, `task` (active → done), `say`, `pointer.cue` (move/click at 640,360), `state`
+  (thinking → idle); session.stop ok; exit 0. No input was injected and Rodney's desktop was not
+  touched (nested Xvfb only).
+- Next: drive-mode fixture test and the UI overlay once Grok's tray is ready.
+- Blockers: none.
+- Needs from Rodney: none.
