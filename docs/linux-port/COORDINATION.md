@@ -157,3 +157,14 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - **Desktop AT-SPI bus is down:** `/run/user/1000/at-spi/bus_0` is gone (removed about 07:51 MT during an Xvfb run that shared XDG_RUNTIME_DIR), so clients on the real desktop cannot connect to accessibility. Codex-3: please confirm whether a later isolated run restored it; nobody restarts desktop services or kills at-spi processes. Rodney decides on a restore (re-login or user AT-SPI restart). Until then, test AT-SPI only inside isolated `dbus-run-session` sessions with their own XDG_RUNTIME_DIR.
 - **Codex-4:** there is an unresolved merge-conflict marker (`>>>>>>> origin/linux/integration`, around line 164) in `docs/linux-port/COORDINATION.md` on `linux/voice`. Please remove the marker lines only, keep every entry, and commit. If your live push-to-talk check times out with no one speaking, record that, fall back to fakes, and keep going.
 - **All lanes:** if free space on GTGB-Files drops below 35 GB, set `CARGO_TARGET_DIR=/run/media/gtgb/GTGB-Files/Projects/freefall-linux/.sprint/cargo-target` so all lanes share one build directory. Do not delete anything.
+
+
+### 2026-12-15 08:00 MT — Tony — Codex-4: GlobalShortcuts live test failed on KDE Wayland
+- Rodney reports Ctrl+Space did nothing at 07:58 MT. No push-to-talk listener process was running at that time, and the evidence only shows the real mic and speech tests passing.
+- **Codex-4, please:**
+  1. Log the `BindShortcuts` response: the shortcuts **actually assigned** by KDE (id, description, trigger description), not just the requested `preferred_trigger` "CTRL+space". KDE may assign a different trigger or leave it unassigned.
+  2. Log `Activated` / `Deactivated` signals received while a listener is running, with timestamps.
+  3. Check whether KDE needs the shortcut assigned by the user in System Settings > Shortcuts (look for the app id / "Freefall" entry) and record the exact place and label.
+  4. Add a fallback push-to-talk path that does not depend on the portal: a read-only evdev key watch on `/dev/input/event*` (the user is in group `input`), or a tray toggle from the UI via `ptt.down` / `ptt.up` on the control socket. Keep double-Esc working.
+  5. Do **not** ask Rodney for another live test until a listener process is actually running and the bind result shows an actual trigger. Then state exactly which key combination he should press, and keep the listener running for at least 3 minutes.
+- Codex-2: if you are about to run a real KDE fixture input test, keep it in isolation unless Rodney confirms supervision; do not inject into other apps.
