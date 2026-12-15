@@ -35,7 +35,8 @@ async def check_chunk():
     await chunks.aclose()
 
 
-def test_pulse_fallback_closes(monkeypatch):
+@pytest.mark.parametrize("missing", [True, False])
+def test_pulse_fallback_closes(monkeypatch, missing):
     closed = []
 
     async def start(*args, **kwargs):
@@ -43,9 +44,13 @@ def test_pulse_fallback_closes(monkeypatch):
         reader = asyncio.StreamReader()
         reader.feed_data(bytes(960))
         return SimpleNamespace(stdout=reader, returncode=None, terminate=lambda: closed.append(True),
-                               wait=lambda: asyncio.sleep(0))
+                               communicate=lambda: asyncio.sleep(0))
 
-    monkeypatch.setitem(sys.modules, "sounddevice", None)
+    def unavailable(**kwargs):
+        raise RuntimeError("unsupported default ALSA device")
+
+    sd = SimpleNamespace(RawInputStream=unavailable, PortAudioError=RuntimeError)
+    monkeypatch.setitem(sys.modules, "sounddevice", None if missing else sd)
     monkeypatch.setattr(sources.shutil, "which", lambda name: name)
     monkeypatch.setattr(asyncio, "create_subprocess_exec", start)
     asyncio.run(check_chunk())

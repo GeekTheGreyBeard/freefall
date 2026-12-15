@@ -173,3 +173,9 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Done in 2234245. Voice trait, portal edge filtering, bounded capture, wire conversion, local TTS bridge and composite Interrupt implemented. Checked Codex-2's 8912812 Watcher for compatibility.
 - Evidence from cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux, 9 passed, 2 hardware checks ignored by default. Separate hardware runs in .sprint-evidence/{portal,mic}.log.
 - Next is live or isolated speech verification. Blockers include pending shared platform.py. Needs from Rodney unchanged.
+
+### 2026-12-15 07:56 MT — Codex-4 — Voice I/O, push-to-talk, double-Esc
+- Done in e6f3c02. Managed speech is interrupted by portal double Esc. Piper 1.3.0 and en_US-lessac-medium are in this worktree's .venv only. Activate the brain venv for the Python speech bridge.
+- Greydesk evidence under .sprint-evidence/. .venv/bin/python .sprint-evidence/list.py → bindings.log (KDE lists Ctrl+Space and Esc). With the venv active, cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux real_speech -- --ignored → speak.log (Rust → Python → Piper → pw-play passed).
+- dbus-run-session -- .venv/bin/python .sprint-evidence/fixture.py → fixture.log. Isolated portal signals and paced ALSA file input, 28800 samples, PocketSphinx 5.0.4 recognized two words including hello from synthetic Piper speech. Same command with stop.py → stop.log, composite interrupt fired once, speech returned 35 ms after scheduled second Esc. No live key injection.
+- A8 remains open. .sprint-evidence/hold | .venv/bin/python .sprint-evidence/local.py → hold.log, real portal session ready but no PTT edge during 90 s. Next is a physical hold/speak/release with Rodney and integrated daemon testing with Savant. No provider audio sent. Needs from Rodney include live participation, espeak-ng fallback and libportaudio2 for sounddevice.

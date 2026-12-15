@@ -175,7 +175,9 @@ async def transcribe_ptt(pcm: bytes, stt: STT) -> str:
 if __name__ == "__main__":
     import sys
 
-    if sys.platform == "linux":
+    from .sources import PLATFORM
+
+    if PLATFORM == "linux":
         from ..config import load_config
         from .stt import make_stt
 

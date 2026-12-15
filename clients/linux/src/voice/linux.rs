@@ -77,36 +77,50 @@ fn watch(
     updates: mpsc::SyncSender<Update>,
     shutdown: mpsc::Receiver<()>,
 ) {
-    let mut recording = None;
-    while matches!(shutdown.try_recv(), Err(mpsc::TryRecvError::Empty)) {
-        if portal.process().is_err() {
-            break;
-        }
-        while let Ok(event) = events.try_recv() {
-            let update = match event {
-                Event::Down => {
-                    let mic = Recording::start();
-                    Update::Down(mic.map(|stream| {
-                        let reader = stream.reader();
-                        recording = Some(stream);
-                        reader
-                    }))
-                }
-                Event::Up => {
-                    drop(recording.take());
-                    Update::Up
-                }
-                Event::Stop => {
-                    STOP.fetch_add(1, Ordering::Release);
-                    drop(recording.take());
-                    Update::Cancel
-                }
-                Event::Closed => return,
-            };
-            // A stalled client must not leave a live microphone or unbounded audio queue.
-            if updates.try_send(update).is_err() {
-                return;
+    // Opening an ALSA device can stall. Keep dispatching stop signals even if
+    // the device is slow. Dropping the private bus closes all event senders.
+    thread::scope(|scope| {
+        let capture = scope.spawn(move || capture_events(events, updates));
+        while !capture.is_finished()
+            && matches!(shutdown.try_recv(), Err(mpsc::TryRecvError::Empty))
+        {
+            if portal.process().is_err() {
+                break;
             }
+        }
+        drop(portal);
+    });
+}
+
+pub(super) fn portal_stop() {
+    STOP.fetch_add(1, Ordering::Release);
+}
+
+fn capture_events(events: mpsc::Receiver<Event>, updates: mpsc::SyncSender<Update>) {
+    let mut recording = None;
+    while let Ok(event) = events.recv() {
+        let update = match event {
+            Event::Down => {
+                let mic = Recording::start();
+                Update::Down(mic.map(|stream| {
+                    let reader = stream.reader();
+                    recording = Some(stream);
+                    reader
+                }))
+            }
+            Event::Up => {
+                drop(recording.take());
+                Update::Up
+            }
+            Event::Stop => {
+                drop(recording.take());
+                Update::Cancel
+            }
+            Event::Closed => return,
+        };
+        // A stalled client must not leave a live microphone or unbounded audio queue.
+        if updates.try_send(update).is_err() {
+            return;
         }
     }
 }
@@ -240,7 +254,7 @@ mod tests {
         combined.start().unwrap();
         assert!(combined.user_activity());
         assert!(!combined.user_activity());
-        STOP.fetch_add(1, Ordering::Release);
+        portal_stop();
         assert!(combined.stop_requested());
         assert!(!combined.stop_requested());
         combined.stop();
@@ -250,6 +264,26 @@ mod tests {
     #[ignore = "plays a short test through the configured speech engine"]
     fn real_speech() {
         new_voice().unwrap().speak("Freefall speech test.").unwrap();
+    }
+
+    #[test]
+    fn disconnected_session_reports_error_and_stops() {
+        let (shutdown, _) = mpsc::channel();
+        let (_, updates) = mpsc::sync_channel(1);
+        let worker = thread::spawn(|| {});
+        let mut voice = LinuxVoice {
+            watch: Some(Watch {
+                shutdown,
+                updates,
+                worker,
+            }),
+            reader: None,
+        };
+        assert_eq!(voice.poll_ptt(), None);
+        assert!(voice.read_audio().is_err());
+        voice.stop();
+        voice.stop();
+        assert!(voice.read_audio().unwrap().is_empty());
     }
 
     #[test]

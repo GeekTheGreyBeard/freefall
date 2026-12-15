@@ -174,6 +174,9 @@ impl Portal {
                         if path == active {
                             let now = start.elapsed().as_secs_f64();
                             if let Some(event) = state.lock().unwrap().change(&id, down, now) {
+                                if event == Event::Stop {
+                                    super::linux::portal_stop();
+                                }
                                 let _ = send.send(event);
                             }
                         }

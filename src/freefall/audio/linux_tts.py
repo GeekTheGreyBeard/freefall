@@ -10,6 +10,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from .sources import PLATFORM
+
 
 class _Cancelled(Exception):
     pass
@@ -44,7 +46,7 @@ def _run(command: list[str], text: str = "", *, managed: bool = False) -> bool:
 def say(text: str, directory: Path | None = None, *, managed: bool = False) -> str:
     """Blocking playback. Return the engine used, or 'text' for silent fallback."""
     text = text.strip()
-    if not text or sys.platform != "linux":
+    if not text or PLATFORM != "linux":
         return "text"
     roots = [directory] if directory else [
         Path.home() / ".local/share/freefall/piper",
