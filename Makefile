@@ -1,10 +1,12 @@
 # Freefall: one-word entry points. Everything stays inside this folder (.venv, app/build).
 PY := .venv/bin/python
+OS := $(shell uname -s)
 CLI := $(PY) -m freefall.cli
 
 .PHONY: app app-debug app-stable brain-only open brain doctor demo test test-python test-swift clean help
 
 help:
+	@echo "make linux       Python 3.12 brain, Linux release client and available tray"
 	@echo "make app         Python brain + Freefall.app in one go (scripts/install.sh)"
 	@echo "make app-debug   same, with a faster debug build of the app"
 	@echo "make app-stable  same, signed with a local identity so rebuilds keep macOS permissions"
@@ -25,23 +27,40 @@ app-debug:
 app-stable:
 	FREEFALL_LOCAL_SIGN=1 scripts/install.sh
 
+.PHONY: linux
+linux:
+	scripts/install-linux.sh
+
+ifeq ($(OS),Linux)
+brain-only venv:
+	@scripts/install-linux.sh --brain
+
+$(PY): venv
+else
 brain-only:
 	scripts/install.sh --brain
 
-open:
-	open app/build/Freefall.app
-
 $(PY):
 	scripts/install.sh --brain
+endif
+
+open:
+	open app/build/Freefall.app
 
 brain: $(PY)
 	$(CLI) serve
 
 doctor: $(PY)
-	$(CLI) doctor
+	@$(CLI) doctor $(DOCTOR_ARGS)
 
+ifeq ($(OS),Linux)
+demo: venv
+	cargo build --release --locked --manifest-path $(CLIENTS) -p freefall-linux
+	$(PY) packaging/linux/demo.py
+else
 demo: $(PY)
 	$(CLI) run --provider fake:demo --decider local --text "show me a dry run"
+endif
 
 test: test-python test-swift
 
@@ -62,9 +81,12 @@ CLIENTS := clients/Cargo.toml
 
 .PHONY: venv test-all test-brain test-protocol test-clients test-windows test-linux test-macos build-clients
 
+ifneq ($(OS),Linux)
 venv:
 	@if [ ! -x $(PY) ]; then if command -v uv >/dev/null 2>&1; then uv venv --quiet --python ">=3.11" .venv; else python3 -m venv .venv; fi; fi
 	@if command -v uv >/dev/null 2>&1; then uv pip install --quiet --python $(PY) -e '.[dev]'; else $(PY) -m pip install --quiet --disable-pip-version-check -e '.[dev]'; fi
+
+endif
 
 test-all: test-brain test-macos test-clients
 
@@ -82,7 +104,12 @@ test-clients: venv
 test-windows:
 	cargo test --locked --manifest-path $(CLIENTS) -p freefall-windows
 
+ifeq ($(OS),Linux)
+test-linux: venv
+	$(PY) -m pytest -p no:cacheprovider $(wildcard tests/test_linux*.py tests/test_secrets*.py)
+else
 test-linux:
+endif
 	cargo test --locked --manifest-path $(CLIENTS) -p freefall-linux
 
 test-macos:
