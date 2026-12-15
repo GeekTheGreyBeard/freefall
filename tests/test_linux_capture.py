@@ -135,5 +135,7 @@ def test_disconnect_during_sample_discards_frame():
     sample.get_caps.return_value.get_structure.return_value.get_value.return_value = 1
     sample.get_buffer.return_value.extract_dup.return_value = bytes(4)
     portal.pipes = [(pipe, 0)]
-    with pytest.raises(RuntimeError, match="stopped"):
-        portal.grab({"region": [0, 0, 1, 1]})
+    for _ in range(2):
+        with pytest.raises(RuntimeError, match="stopped"):
+            portal.grab({"region": [0, 0, 1, 1]})
+    assert pipe.get_by_name.return_value.emit.call_count == 1

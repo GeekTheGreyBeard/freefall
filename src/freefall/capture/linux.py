@@ -130,6 +130,7 @@ class Portal:
         for pipe, _ in self.pipes:
             flags = self.gst.MessageType
             if self.closed or pipe.get_bus().pop_filtered(flags.ERROR | flags.EOS):
+                self.closed = True
                 raise RuntimeError("Screen sharing stopped")
 
     def grab(self, request):
