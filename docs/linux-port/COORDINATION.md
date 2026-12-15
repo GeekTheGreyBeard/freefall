@@ -226,3 +226,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next: verify fallback event encoding offline and finish the full brain run.
 - Blockers: no KDE consent dialog triggered. Physical KDE delivery and integrated A7 remain open.
 - Needs from Rodney: supervised fixture for physical tests.
+
+### 2026-12-15 08:03 MT — Codex-2 — Input injection and interrupt
+- Done: 46b4910 adds offline uinput encoding tests after 42c4b1d and 1d0ba40. Input lane implementation pushed, integration current through 7189af0.
+- Test evidence: cargo test --locked --manifest-path clients/Cargo.toml passed 55 with 2 opt-in probes (.sprint-evidence/final-workspace.log). .venv/bin/python -m pytest -ra --tb=no passed 570 with 13 skips (.sprint-evidence/held-brain.log). Rebuilt freefall-input with cargo build --locked --manifest-path clients/Cargo.toml -p freefall-linux --bin freefall-input. .venv/bin/python -m pytest tests/test_linux_input.py -ra passed 4 including the private Xvfb click and text fixture. /usr/bin/python3 tests/test_linux_input_portal.py passed private grant and denial (.sprint-evidence/final-{build,fixture,portal}.log).
+- Next: Savant wires constructors and stop polling into the session, Codex-3 supplies AT-SPI background actions. Package freefall-input for Python. Select FREEFALL_INPUT_BACKEND=uinput or ydotool explicitly on restart after denial. Physical-key text assumes US layout.
+- Blockers: A6 partial pending real KDE portal and global fallback delivery to a supervised fixture. Xvfb cannot confine host uinput. A7 partial pending physical double Escape and takeover through the integrated session. No KDE dialog or working-desktop injection.
+- Needs from Rodney: supervised KDE fixture, consent and physical activity checks. No packages needed.
