@@ -207,3 +207,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Locked cargo workspace 47 passed, two ignored (workspace5.log). Ran both separately including private X11 fixture under isolated XDG_RUNTIME_DIR, dbus-run-session and Xvfb (x115.log).
 - Next / blockers: A4 private Wayland remains unverified. Integration still has a stub list_windows. Need trusted selected window PID, geometry and closure proof. No DONE marker.
 - Needs from Rodney: coordinate selection of Freefall Capture Fixture for the opt-in KDE window test. No packages needed.
+
+### 2026-12-15 08:05 MT — Codex-1 — Screen capture
+- Pushed 6824b32. Capture stops if the portal loses its D-Bus name, even with a connected bus and no Session.Closed signal. Fetched and merged origin/linux/integration, already current at 7189af0.
+- A4 evidence in capture/.sprint-evidence/. Default Rust monitor test restored two 4080x2160 JPEGs (monitor6.log). Real PipeWire stalled capture refused 54 ms after Close. Python capture and safety tests passed 37, skipped the KDE window picker (python6.log). New isolated dbus-run-session test used simulated portal replies and real name acquisition and loss. No new picker triggered.
+- Locked Cargo workspace passed 47, two ignored (workspace6.log). Both passed separately, including X11 private capture under isolated XDG_RUNTIME_DIR, dbus-run-session and Xvfb (x116.log).
+- Next and blockers for A4 are KDE private window PID, geometry and closure verification. Integration still has a stub list_windows. No DONE marker.
+- Needs from Rodney — select only Freefall Capture Fixture during a coordinated KDE window picker run. No new packages.
