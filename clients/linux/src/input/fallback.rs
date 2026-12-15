@@ -114,3 +114,45 @@ impl Sink for Ydotool {
         }
     }
 }
+
+#[test]
+fn logical_bounds() {
+    use serde_json::json;
+    let outputs = json!({"outputs":[
+        {"enabled":true,"pos":{"x":-800,"y":0},"size":{"width":800,"height":600}},
+        {"enabled":true,"pos":{"x":0,"y":-100},"size":{"width":900,"height":720}},
+        {"enabled":false}
+    ]});
+    assert_eq!(bounds(&outputs), Some([-800, -100, 900, 620]));
+    assert_eq!(bounds(&json!({"outputs":[]})), None);
+}
+
+#[test]
+#[ignore = "creates a transient virtual device without emitting events"]
+fn uinput_capabilities_only() {
+    let mut u = Uinput::open().unwrap();
+    eprintln!("KScreen desktop bounds {:?}", u.bounds);
+    let path = u
+        .device
+        .enumerate_dev_nodes_blocking()
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap();
+    let d = evdev::Device::from_fd(std::fs::File::open(&path).unwrap().into()).unwrap();
+    assert_eq!(d.name(), Some(NAME));
+    let keys = d.supported_keys().unwrap();
+    assert!(keys.contains(KeyCode::KEY_A) && keys.contains(KeyCode::BTN_LEFT));
+    assert!(d.supported_absolute_axes().unwrap().contains(Axis::ABS_X));
+    let output = Command::new("udevadm")
+        .args(["info", "--query=property", "--name"])
+        .arg(path)
+        .output()
+        .unwrap();
+    for line in String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter(|line| line.starts_with("ID_INPUT_"))
+    {
+        eprintln!("{line}");
+    }
+}

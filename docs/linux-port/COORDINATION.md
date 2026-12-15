@@ -157,3 +157,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next: Python adapters and isolated Xvfb fixture verification.
 - Blockers: physical acceptance outstanding. Background element presses go through Codex-3's AT-SPI seam.
 - Needs from Rodney: none yet.
+
+### 2026-12-15 07:53 MT — Codex-2 — Input injection and interrupt
+- Done: 85b9dff selects the Linux backend and monitor (minimal shared act/backend.py + act/interrupt.py changes). Native helper exits on parent pipe closure.
+- Test evidence: cargo build --locked --manifest-path clients/Cargo.toml -p freefall-linux --bin freefall-input and .venv/bin/python -m pytest tests/test_act.py tests/test_linux_input.py -ra passed 18 (.sprint-evidence/python.log). Fresh Xvfb Tk entry received one left click and Hello! through the Python/Rust bridge with zero XI2 self-interrupts. Full pytest had 19 failures confined to test_chatgpt_provider.py (.sprint-evidence/brain.log).
+- Next: exercise portal transport and takeover in isolation. No consent dialogs triggered.
+- Blockers: live KDE fixture and physical A7 pending, global uinput cannot be confined by setting DISPLAY.
+- Needs from Rodney: supervised KDE fixture and portal consent for live A6.
