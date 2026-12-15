@@ -150,3 +150,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   `--serve-ui` / `--fake --serve-ui` control socket server.
 - Blockers: none.
 - Needs from Rodney: none new.
+
+### 2026-12-15 07:51 MT — Codex-2 — Input injection and interrupt
+- Done: 8912812 after a7a8df0. RemoteDesktop with same-session ScreenCast streams, XTest, explicit FREEFALL_INPUT_BACKEND=uinput or ydotool, evdev/XInput2 monitoring, and freefall-input helper. Shared clients/linux/Cargo.toml and clients/Cargo.lock updated. Package the helper next to freefall-linux for standalone Python.
+- Test evidence: cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux -- --nocapture passed 10 tests (.sprint-evidence/rust.log). Simulated double Esc and activity interrupted a running wait and released Ctrl in 4.1 ms each. Short read-only freefall-input --monitor startup on greydesk returned ready. No portal dialog or desktop injection.
+- Next: Python adapters and isolated Xvfb fixture verification.
+- Blockers: physical acceptance outstanding. Background element presses go through Codex-3's AT-SPI seam.
+- Needs from Rodney: none yet.

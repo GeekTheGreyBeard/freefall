@@ -70,8 +70,11 @@ mod linux {
             Some("--monitor") => {
                 let mut watcher = input::new_interrupt()?;
                 watcher.start()?;
+                let parent = thread::spawn(|| {
+                    let _ = io::stdin().read_line(&mut String::new());
+                });
                 println!("ready");
-                loop {
+                while !parent.is_finished() {
                     if watcher.stop_requested() {
                         println!("stop");
                         break;

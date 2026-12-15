@@ -15,7 +15,7 @@ from typing import Callable
 from ..safety.killswitch import KillSwitch
 from .quartz import OUR_TAG
 
-ESC_KEYCODE = 0x1B if sys.platform == "win32" else 53
+ESC_KEYCODE = 0x1B if sys.platform == "win32" else (1 if sys.platform.startswith("linux") else 53)
 
 
 class UserInputMonitor:
@@ -55,6 +55,11 @@ class UserInputMonitor:
         return time.monotonic() - self.last_user_input
 
     def _run(self) -> None:
+        if sys.platform.startswith("linux"):
+            from .interrupt_linux import run_hook
+
+            run_hook(self)
+            return
         if sys.platform == "win32":
             try:
                 from .interrupt_win import run_hook
@@ -129,6 +134,11 @@ class UserInputMonitor:
         return self
 
     def stop(self) -> None:
+        if sys.platform.startswith("linux"):
+            from .interrupt_linux import stop_hook
+
+            stop_hook(self)
+            return
         if sys.platform == "win32":
             from .interrupt_win import stop_hook
 
