@@ -178,3 +178,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next: test raw double Escape in Xvfb with a simulated human source, then final locked workspace check.
 - Blockers: production KDE portal delivery and physical double Escape remain unverified. No KDE dialog.
 - Needs from Rodney: supervised fixture for physical verification.
+
+### 2026-12-15 07:58 MT — Codex-2 — Input injection and interrupt
+- Done: 3d22c64 adds the XI2 running-plan test and keeps freefall-linux as default-run in shared clients/linux/Cargo.toml. Lane commits 8912812, 85b9dff, 2270d6b, aa4b774, 3d22c64 pushed. Last integration a7a8df0. Savant must wire new_input and poll new_interrupt in the session loop. Include freefall-input on PATH for Python.
+- Test evidence: cargo test --locked --manifest-path clients/Cargo.toml passed 53, two opt-in probes run separately (.sprint-evidence/workspace.log). cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux raw_double_escape -- --ignored --nocapture stopped a running wait and dropped its device in 0.59 ms on a new Xvfb with test-only synthetic human source (.sprint-evidence/xi2.log). cargo run --locked --manifest-path clients/Cargo.toml -p freefall-linux -- --help selected the correct client (.sprint-evidence/default-run.log). Python act and input tests 19 passed. No real KDE dialogs or injection on Rodney's desktop.
+- Next: integration and supervised KDE acceptance. Fallback selection is explicit via FREEFALL_INPUT_BACKEND=uinput or ydotool on restart, never automatic after refusal. Physical-key text fallbacks assume US layout. Portal uses keysyms.
+- Blockers: A6 partial. Real KDE portal and fallback delivery require isolated focus. AT-SPI button is Codex-3's seam. A7 partial. Physical double Escape latency through the integrated session is outstanding. Full brain suite had 19 ChatGPT provider failures outside this lane.
+- Needs from Rodney: a supervised KDE fixture window, portal consent and physical interrupt checks. No new system packages.
