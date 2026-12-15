@@ -131,6 +131,7 @@ Add entries at the bottom only. Never edit or delete earlier entries. Format:
 `### YYYY-MM-DD HH:MM MT — <agent> — <lane>` then bullets: done (with commit SHAs), testing evidence, next, blockers,
 Needs from Rodney. Commit status entries on your own branch with your work; Savant carries them into integration.
 
+
 ### 2026-12-15 — Tony — coordination
 - Forked to GeekTheGreyBeard/freefall, wrote PLAN.md and this file on `main`, created lane branches
   `linux/integration linux/capture linux/input linux/a11y linux/voice linux/build linux/ui`.
@@ -143,13 +144,20 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers — Tray absent in integration.
 - Needs from Rodney — None.
 
+### 2026-12-15 07:47 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
+- Done (a97ed79) — Pinned Linux-only zbus 5.12.0 and x11rb 0.13.2 in shared clients/linux/Cargo.toml and updated clients/Cargo.lock.
+- Test evidence — cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux passed 3 tests (.sprint-evidence/build.log). Both Qt processes registered on accessibility bus. No portal dialog triggered.
+- Next — Bound tree, guarded actions and GTK CI fixture.
+- Blockers — None.
+- Needs from Rodney — None.
+
 ### 2026-12-15 07:49 MT — Codex-5 — Build, doctor, CI, secrets, packaging
 - Done ff163de — A1 and A9. Wallet API ready for Savant to wire into the UI and brain.
 - Test evidence — make test-brain 561 passed, 13 skipped (.sprint-evidence/brain-fixed.log). Initial 19 failures all in tests/test_chatgpt_provider.py (group-writable fixtures under umask 0002, names in .sprint-evidence/test-brain.log). Test-only umask 077 fixed them. make test-clients 44 passed (test-clients.log). KWallet ksecretd via freefall.secrets.set/has/get matched a generated temporary provider credential, then secret-tool clear removed it (wallet.log). pytest tests/test_secrets.py tests/test_firstrun.py 23 passed (secrets.log). No portal dialogs.
 - Next — Doctor and packaging.
 - Blockers — None.
 - Needs from Rodney — None.
- 
+
 ### 2026-12-15 07:50 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
 - Done: first-hour contracts on `linux/integration`: `clients/linux/src/control.rs` defines
   `Interrupt` (start / stop_requested / user_activity / stop) and `Voice` (start / poll_ptt /
@@ -179,12 +187,26 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers — FUSE mount denied, extract-and-run works.
 - Needs from Rodney — None.
 
+### 2026-12-15 07:51 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
+- Done (3a763b1) — Merged contracts 0432fa7. PID/start-bound AT-SPI tree and actions, role guard, GTK fixture. Codex-5 can call clients/linux/fixtures/test-atspi.sh in CI.
+- Test evidence — clients/linux/fixtures/test-atspi.sh passed including unchanged X pointer. Isolated dbus-run-session on greydesk Wayland running --ignored --nocapture filters qt_read_only (new Dolphin, 28 elements) and gtk_fixture (3, password omitted, focus/insert/press confirmed). Logs .sprint-evidence/{qt-wayland,gtk-wayland,gtk}.log. No portal dialog triggered.
+- Next — Window providers and hardening.
+- Blockers — Initial Xvfb run shared XDG_RUNTIME_DIR and desktop AT-SPI bus_0 socket disappeared. Existing Qt clients unavailable to new connections. Fixed script to isolate runtime too. No service restarted.
+- Needs from Rodney — Please restore desktop accessibility via fresh login or user AT-SPI service restart when convenient.
+
 ### 2026-12-15 07:52 MT — Codex-5 — Build, doctor, CI, secrets, packaging
 - Done 524aae2 — A12 local dist/Freefall-x86_64.AppImage with Python, Rust client and offline demo. Desktop and autostart files plus Flatpak manifest.
 - Test evidence — packaging/linux/build-appimage.sh passed (.sprint-evidence/package-final.log, image.sha256). APPIMAGE_EXTRACT_AND_RUN=1 dist/Freefall-x86_64.AppImage --demo ran five fake commands (image-demo.log). Same image doctor --json validated against DoctorResult (packed.json). desktop-file-validate passed and Flatpak JSON parsed. No portal dialogs or release.
 - Next — Final test pass and check integration.
 - Blockers — Normal FUSE mount denied (launch.log), extraction works. Tray not present yet. No flatpak-builder for sandbox testing.
 - Needs from Rodney — Optional flatpak-builder for local Flatpak verification.
+
+### 2026-12-15 07:53 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
+- Done (fa23813) — KWin one-shot window script, EWMH clients/PID/active ordering and AT-SPI fallback including GNOME. Pinned tempfile 3.27.0 in shared clients/linux/Cargo.toml + clients/Cargo.lock.
+- Test evidence — cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux (7 passed, 4 opt-in). --lib kde_snapshot -- --ignored --nocapture reported 12 windows, 8 visible, script unloaded. clients/linux/fixtures/test-atspi.sh passed GTK including protected descendants and X11 private hierarchy. Logs .sprint-evidence/{linux,kwin,gtk}.log. No portal dialog triggered.
+- Next — Final Wayland regression and privacy review.
+- Blockers — Desktop accessibility socket still missing, using isolated test sessions.
+- Needs from Rodney — See prior entry.
 
 ### 2026-12-15 07:54 MT — Codex-5 — Build, doctor, CI, secrets, packaging
 - Done f51ac7d — Final lane handoff against integration a7a8df0. Piper detection aligned with voice lane, espeak-ng now detected. A1/A2/A3/A9 passed, A12 launched using extract-and-run.
@@ -193,25 +215,19 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers — Desktop AT-SPI socket unavailable on final probe. FUSE mount denied. Tray absent from integration. Hosted CI, Flatpak build and native macOS/Windows unverified.
 - Needs from Rodney — None for tested path. Optional flatpak-builder for sandbox testing.
 
-### 2026-12-15 08:20 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
-- Done: `src/freefall/platform.py` (PLATFORM, primary_modifier, unit, os_label, desktop_label) and
-  every `sys.platform` branch in my lane moved onto it: `brain/prompt.py` (new Linux planner prompt),
-  `live/agent.py`, `providers/gemini_computer_use.py`, `safety/gate.py` (Linux deny text for
-  shutdown/disk commands, confirm combos for ctrl+alt+del, super+L, ctrl+alt+F1..F12,
-  ctrl+alt+backspace, shift+delete, Linux safe combos), `server/__init__.py`, `mcp/__init__.py`,
-  `instant.py` (zoom shortcut) and the non-doctor branches of `cli.py` (display unit, AX chain,
-  `--no-tap`, bench live, `ss -ltnp` port hint). `types.py` had no platform branch. Doctor
-  functions are left to Codex-5.
-- Also: existing cross-platform tests updated to the new Linux semantics (`test_gemini_providers`,
-  `test_protocol_spec`, `test_server`, `test_safety_tasks_capture`, `test_instant`,
-  `test_coordinates`, `test_windows_policy`) and the ChatGPT test fixture made umask-002 safe
-  (group-writable temp dirs were untrusted on this machine). New `tests/test_platform.py`.
-- Test evidence: `.venv` (uv, Python 3.12.13) + `pytest -p no:cacheprovider` on greydesk:
-  **566 passed, 13 skipped**; `cargo test --locked --manifest-path clients/Cargo.toml`: all suites ok.
-- Next: `--serve-ui` / `--fake --serve-ui` control socket per `protocol/ui-control.v1.json`, then
-  `real_backends()` wiring.
-- Blockers: none.
-- Needs from Rodney: none new.
+### 2026-12-15 07:55 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
+- Done (68de35d) — A5 backend + core element_table verified on greydesk KDE Wayland in isolated D-Bus/runtime sessions. Includes 3a763b1 and fa23813, dynamic password transition rejects cached action. Stand-alone Python coordinate callback has no target binding, so left disabled for Linux AX reads.
+- Test evidence — cargo test --locked --manifest-path clients/Cargo.toml passed 48 default tests (.sprint-evidence/workspace.log). clients/linux/fixtures/test-atspi.sh passed 2 including X pointer stability (.sprint-evidence/gtk.log). In dbus-run-session with private XDG_RUNTIME_DIR and native Wayland, ran Linux lib test binary with FREEFALL_QT_PID and qt_read_only --ignored --nocapture for fresh Kate (38) and Dolphin (28), gtk_fixture --ignored --nocapture (3, protected field and descendants omitted). Logs .sprint-evidence/{kate-2,qt-final,gtkway-final}.log. No portal dialog triggered.
+- Next — Savant integrates, Codex-5 calls fixture CI script. Recheck existing apps after desktop bus recovery.
+- Blockers — Original desktop bus_0 still missing after initial Xvfb test. No service restart attempted. GNOME fallback and ax-value branch not live-tested. WebSocket end-to-end is integration scope.
+- Needs from Rodney — Restore desktop AT-SPI when convenient via fresh login or user service restart.
+
+### 2026-12-15 08:00 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
+- Done (013d29c) — Merged Savant 7189af0, preserving both status histories. Verified the optional Python callback still has only coordinates and cannot authorize target reads.
+- Test evidence — cargo test --locked --manifest-path clients/Cargo.toml passed 48, clients/linux/fixtures/test-atspi.sh passed 2 (.sprint-evidence/recheck.log and recheck-gtk.log). No portal dialog.
+- Next — Repeat native Wayland checks with isolated runtime and session bus.
+- Blockers — Desktop AT-SPI socket remains absent.
+- Needs from Rodney — Desktop accessibility recovery as previously noted.
 
 ### 2026-12-15 08:01 MT — Codex-5 — Build, doctor, CI, secrets, packaging
 - Done 6450d18 merged integration 7189af0. 05ac624 uses the shared platform switch in doctor and secrets, distinguishes a wallet lookup failure from an absent key and removes the test umask workaround after Savant's fixture fix.
@@ -220,6 +236,14 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next — Savant to wire the control server and wallet, rebuild when Grok's tray is available.
 - Blockers — FUSE mount permission denied (merged-mount.log). Wayland session AT-SPI address advertised but socket missing. Tray absent in integration. Hosted CI, Flatpak and native macOS/Windows remain unverified.
 - Needs from Rodney — None for extract-and-run. Optional flatpak-builder for Flatpak verification.
+
+### 2026-12-15 08:02 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
+- Done (a185ad4) — Shared bounded registration wait. A5 backend and core element table passed on greydesk native KDE Wayland with a private session bus and runtime. Kate forks, so the read-only probe used the Kate PID verified against that private runtime.
+- Test evidence — cargo test --locked --manifest-path clients/Cargo.toml (48 passed, .sprint-evidence/final-workspace.log), clients/linux/fixtures/test-atspi.sh (2 passed, .sprint-evidence/final-xvfb.log). Under dbus-run-session, freefall-linux lib tests qt_read_only with FREEFALL_QT_PID and gtk_fixture --ignored --nocapture returned Kate 60, Dolphin 24, GTK 3, no protected subtree, stale action refused (.sprint-evidence/native-verified.log). No portal consent requested.
+- Next — Savant wires real_backends and checks the session path. Codex-5 can run the fixture script in CI.
+- Blockers — Normal desktop bus_0 socket remains missing. GNOME and ax-value fallback unverified live. Python coordinate-only chain stays disabled without a bound target.
+- Needs from Rodney — Fresh login or user accessibility service restart when convenient for existing desktop apps.
+
 ### 2026-12-15 08:10 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
 - Done: the UI control socket server (`clients/linux/src/control/ui.rs`, a submodule of
   `control.rs` so the traits stay portable to non-Unix builds): `freefall-linux --serve-ui` and
@@ -244,5 +268,25 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   confirm.request events, confirm.reply, session.stop). No portal dialog was triggered.
 - Next: merge lanes as they land; wire `real_backends()` per seam; keep `make test-brain` and the
   Rust workspace green.
+- Blockers: none.
+- Needs from Rodney: none new.
+
+### 2026-12-15 08:20 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: `src/freefall/platform.py` (PLATFORM, primary_modifier, unit, os_label, desktop_label) and
+  every `sys.platform` branch in my lane moved onto it: `brain/prompt.py` (new Linux planner prompt),
+  `live/agent.py`, `providers/gemini_computer_use.py`, `safety/gate.py` (Linux deny text for
+  shutdown/disk commands, confirm combos for ctrl+alt+del, super+L, ctrl+alt+F1..F12,
+  ctrl+alt+backspace, shift+delete, Linux safe combos), `server/__init__.py`, `mcp/__init__.py`,
+  `instant.py` (zoom shortcut) and the non-doctor branches of `cli.py` (display unit, AX chain,
+  `--no-tap`, bench live, `ss -ltnp` port hint). `types.py` had no platform branch. Doctor
+  functions are left to Codex-5.
+- Also: existing cross-platform tests updated to the new Linux semantics (`test_gemini_providers`,
+  `test_protocol_spec`, `test_server`, `test_safety_tasks_capture`, `test_instant`,
+  `test_coordinates`, `test_windows_policy`) and the ChatGPT test fixture made umask-002 safe
+  (group-writable temp dirs were untrusted on this machine). New `tests/test_platform.py`.
+- Test evidence: `.venv` (uv, Python 3.12.13) + `pytest -p no:cacheprovider` on greydesk:
+  **566 passed, 13 skipped**; `cargo test --locked --manifest-path clients/Cargo.toml`: all suites ok.
+- Next: `--serve-ui` / `--fake --serve-ui` control socket per `protocol/ui-control.v1.json`, then
+  `real_backends()` wiring.
 - Blockers: none.
 - Needs from Rodney: none new.
