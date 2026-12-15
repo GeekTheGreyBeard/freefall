@@ -20,7 +20,9 @@ protected.get_accessible().set_role(Atk.Role.PASSWORD_TEXT)
 protected.add(Gtk.Button(label="Excluded descendant"))
 button = Gtk.Button(label="Fixture button")
 button.connect("clicked", lambda widget: widget.set_label("Pressed"))
-for widget in (entry, password, protected, button, Gtk.Button(label="Other button")):
+protect = Gtk.Button(label="Protect input")
+protect.connect("clicked", lambda widget: entry.set_visibility(False))
+for widget in (entry, password, protected, button, protect):
     box.pack_start(widget, False, False, 0)
 window.show_all()
 GLib.timeout_add_seconds(20, Gtk.main_quit)

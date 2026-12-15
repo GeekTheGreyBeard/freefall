@@ -74,7 +74,7 @@ impl Node<'_> {
     // This guard precedes every other operation, including child enumeration.
     fn safe_role(&self) -> Option<String> {
         let code: u32 = self.accessible("GetRole")?.body().deserialize().ok()?;
-        if code == 40 { return None; } // ATSPI_ROLE_PASSWORD_TEXT
+        if code == 0 || code == 40 { return None; } // ATSPI_ROLE_INVALID or ATSPI_ROLE_PASSWORD_TEXT
         let role: String = self.accessible("GetRoleName")?.body().deserialize().ok()?;
         let role = role.trim().to_ascii_lowercase();
         (!role.is_empty() && !atspi::role(&role).1).then_some(role)
@@ -126,7 +126,7 @@ fn enabled(state: u32) -> bool {
     state & ((1 << 8) | (1 << 24)) != 0
 }
 
-fn pixels([x,y,w,h]: Rect, [left,top,width,height]: [f64;4], frame: [u32;2]) -> [i64;4] {
+fn pixels([x, y, w, h]: Rect, [left, top, width, height]: [f64; 4], frame: [u32; 2]) -> [i64; 4] {
     let sx = f64::from(frame[0]) / width;
     let sy = f64::from(frame[1]) / height;
     [(f64::from(x)-left)*sx, (f64::from(y)-top)*sy, f64::from(w)*sx, f64::from(h)*sy]
@@ -148,8 +148,8 @@ struct Backend {
 struct Walk<'a> {
     routes: &'a mut HashMap<String, Route>,
     owner: TargetBinding,
-    region: [f64;4],
-    frame: [u32;2],
+    region: [f64; 4],
+    frame: [u32; 2],
     seen: HashSet<(String, String)>,
     deadline: Instant,
 }
@@ -201,7 +201,7 @@ pub fn new_accessibility() -> Result<Box<dyn Accessibility>, String> {
 }
 
 impl Accessibility for Backend {
-    fn tree(&mut self, target: TargetBinding, region: [f64;4], frame: [u32;2])
+    fn tree(&mut self, target: TargetBinding, region: [f64; 4], frame: [u32; 2])
         -> Result<Vec<AxNode>, String>
     {
         self.routes.clear();
@@ -242,7 +242,10 @@ impl Accessibility for Backend {
             node.path = path;
         }
         if node.safe_role().as_ref() != Some(&route.role)
-                || atspi::role(&route.role).0 != element.role { return Err(STALE.into()); }
+            || atspi::role(&route.role).0 != element.role
+        {
+            return Err(STALE.into());
+        }
         let state = node.state().ok_or(STALE)?;
         if !showing(state) || !enabled(state) || binding(target.pid) != Some(target) {
             return Err(STALE.into());
@@ -265,6 +268,7 @@ impl Accessibility for Backend {
                 }
                 let caret = node.property(TEXT, "CaretOffset").and_then(|v| i32::try_from(v).ok());
                 if let Some(pos) = caret.filter(|p| *p >= 0) {
+                    // ATK takes a UTF-8 byte length, although the caret counts characters.
                     return call(self.bus.call_method(dest, node.path, Some(EDIT), "InsertText",
                         &(pos, text.as_str(), text.len() as i32)), "ax-insert");
                 }
@@ -343,22 +347,27 @@ mod tests {
         let child = Fixture(Command::new("/usr/bin/python3")
             .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/atspi_gtk.py")).spawn().unwrap());
         let target = binding(child.0.id()).unwrap();
-        let frame = [8192, 8192];
-        let region = [0., 0., 8192., 8192.];
+        let deadline = Instant::now() + Duration::from_secs(7);
+        let region = loop {
+            if let Some(window) = list_windows().into_iter().find(|w| w.owner == target && w.on_screen) {
+                break window.rect;
+            }
+            assert!(Instant::now() < deadline, "fixture window missing");
+            sleep(Duration::from_millis(100));
+        };
+        let frame = [region[2] as u32, region[3] as u32];
         let stale = TargetBinding { start_time: target.start_time + 1, ..target };
         assert!(ax.tree(stale, region, frame).is_err());
         let mut read = || {
             let tree = ax.tree(target, region, frame).unwrap();
             element_table(&tree, target, frame).0
         };
-        let deadline = Instant::now() + Duration::from_secs(7);
         let table = loop {
             let table = read();
             if table.len() >= 3 { break table; }
             assert!(Instant::now() < deadline, "fixture missing or incomplete");
             sleep(Duration::from_millis(100));
         };
-        assert!(list_windows().iter().any(|w| w.owner == target && w.on_screen));
         assert_eq!(table.len(), 3, "protected descendant must be absent");
         assert_eq!(table.iter().filter(|e| e.role == "field").count(), 1);
         assert!(!table.iter().any(|e| e.title.as_deref() == Some("Excluded field")
@@ -384,6 +393,14 @@ mod tests {
         let after = element_table(&ax.tree(target, region, frame).unwrap(), target, frame).0;
         assert!(after.iter().any(|e| e.title.as_deref() == Some("Pressed")));
         assert!(after.iter().any(|e| e.value.as_deref() == Some("héllo")));
+        let protect = after.iter().find(|e| e.title.as_deref() == Some("Protect input")).unwrap();
+        assert_eq!(ax.act(target, protect, &AxAction::Press).unwrap(), "ax-press");
+        sleep(Duration::from_millis(150));
+        // The same object path is now protected. Do not refresh the routes
+        // before attempting the stale action: act itself must reject it.
+        assert!(ax.act(target, field, &AxAction::Focus).is_err());
+        let hidden = element_table(&ax.tree(target, region, frame).unwrap(), target, frame).0;
+        assert!(!hidden.iter().any(|e| e.role == "field"));
         println!("GTK ax.elements={} password omitted, stale owner rejected, focus/insert/press verified", table.len());
     }
 }
