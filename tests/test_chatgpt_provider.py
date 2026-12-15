@@ -28,6 +28,9 @@ from freefall.server.session import HEADER
 from freefall.types import Frame
 
 STUB = Path(__file__).with_name("codex_stub.py")
+# Discovery establishes trust from POSIX ownership (uid/gid/mode). Windows has
+# no getuid, so it refuses every candidate by design (see ownership_issue()).
+posix_ownership = pytest.mark.skipif(not hasattr(os, "getuid"), reason="POSIX ownership checks; Windows fails closed")
 MSGS = [Message("system", "SYSTEM PROMPT"), Message("user", "Task: open a new Safari tab")]
 FRAME = Frame(b"\xff\xd8jpeg", 64, 40, 0.0)
 
@@ -86,6 +89,7 @@ def make_exe(path: Path, mode=0o755) -> Path:
     return path
 
 
+@posix_ownership
 def test_find_codex_uses_trusted_folders_and_never_installs(tmp_path):
     home = tmp_path / "home"
     exe = make_exe(home / ".local/bin/codex")
@@ -121,6 +125,7 @@ def test_doctor_without_posix_ownership_checks(tmp_path, monkeypatch):
         collect(get_provider("codex:", cfg))
 
 
+@posix_ownership
 def test_relative_empty_and_current_folder_path_entries_never_run(tmp_path, monkeypatch):
     """PATH=. or an empty PATH entry must not pick ./codex from wherever the brain runs."""
     work = tmp_path / "work"
@@ -152,6 +157,7 @@ def test_a_cloned_repo_config_cannot_choose_the_codex_binary(tmp_path, monkeypat
     assert config.load_config(tmp_path / "repo/freefall.toml").codex_bin == str(planted)  # explicit --config
 
 
+@posix_ownership
 def test_usual_install_folders_win_over_earlier_path_folders(tmp_path):
     home = tmp_path / "home"
     installed = make_exe(home / ".local/bin/codex")
@@ -160,6 +166,7 @@ def test_usual_install_folders_win_over_earlier_path_folders(tmp_path):
 
 
 @pytest.mark.parametrize("what", ["file", "folder", "link-target"])
+@posix_ownership
 def test_codex_others_can_replace_is_refused(tmp_path, what):
     nobody = tmp_path / "nobody"
     if what == "file":

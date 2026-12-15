@@ -1,9 +1,15 @@
 """~/.freefall holds the brain's control socket, so it must stay private (0700)."""
 
+import sys
+
 import pytest
 
 from freefall.server import socket_path
 from freefall.tasks import TaskStore
+
+# POSIX privacy: 0700 directory modes and a Unix control socket. Windows uses
+# profile ACLs and a token-protected TCP control channel instead.
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX-only privacy test")
 
 
 def mode(path):

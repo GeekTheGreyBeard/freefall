@@ -1103,6 +1103,9 @@ fn reader_loop(server: Arc<Server>, id: u64, stream: UnixStream, tx: Sender<Stri
         }
         let response = match parse_request(text) {
             Ok(req) => {
+                if std::env::var_os("FREEFALL_UI_DEBUG").is_some() {
+                    eprintln!("ui request: {} {}", req.method, req.id);
+                }
                 let req_id = req.id.clone();
                 match server.dispatch(&sub, &req) {
                     Ok(result) => json!({"id": req_id, "ok": true, "result": result}),
