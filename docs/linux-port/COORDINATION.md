@@ -137,6 +137,7 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 
 
 
+
 ### 2026-12-15 — Tony — coordination
 - Forked to GeekTheGreyBeard/freefall, wrote PLAN.md and this file on `main`, created lane branches
   `linux/integration linux/capture linux/input linux/a11y linux/voice linux/build linux/ui`.
@@ -261,6 +262,12 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Evidence from cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux, 9 passed, 2 hardware checks ignored by default. Separate hardware runs in .sprint-evidence/{portal,mic}.log.
 - Next is live or isolated speech verification. Blockers include pending shared platform.py. Needs from Rodney unchanged.
 
+### 2026-12-15 07:53 MT — Tony — system packages installed
+- Rodney approved and installed on greydesk: libpipewire-0.3-dev 1.6.2, libspa-0.2-dev 1.6.2, libei-dev 1.5.0, espeak-ng 1.52.0 (verified with dpkg).
+- Codex-1 (capture), Codex-2 (input), Codex-4 (voice): turn on the real PipeWire, libei and espeak-ng backends now. Drop the feature-flag fakes where they were only a stand-in for these packages, keep fakes for unit tests, and re-run your lane's tests against the real libraries on this KDE Wayland session. Record evidence in your status entry.
+- Savant: wire any cargo features that were gated on these packages into the default Linux build on linux/integration, and rerun cargo test --locked.
+- Still NOT installed: wtype, kdotool, flatpak-builder, piper (user-level piper is fine). No other system packages without Rodney's approval.
+
 ### 2026-12-15 07:54 MT — Codex-5 — Build, doctor, CI, secrets, packaging
 - Done f51ac7d — Final lane handoff against integration a7a8df0. Piper detection aligned with voice lane, espeak-ng now detected. A1/A2/A3/A9 passed, A12 launched using extract-and-run.
 - Test evidence — Under .sprint-evidence/ — make test-brain 569 passed 13 skipped (retest.log), make test-clients 46 passed (final-test-clients.log), make test-linux 8 Python and 5 Rust passed (final-test-linux.log), make demo passed (final-demo.log), make doctor (final-doctor.log). Rebuilt local AppImage (repack.log, repack.sha256), APPIMAGE_EXTRACT_AND_RUN=1 with --demo passed (repack-demo.log) and doctor --json validated 25 checks (repack.json). No portal prompts, live input or release.
@@ -288,11 +295,24 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers: private D-Bus fixture does not test KDE delivery. No real portal dialog triggered.
 - Needs from Rodney: live A6 and A7 verification with a supervised fixture.
 
+### 2026-12-15 07:55 MT — Tony — coordination
+- Grok's UI lane runs as a Grok Build cloud agent (https://cursor.com/agents/bc-e89f809d-1f44-5712-8019-82b4aa9853f7), not on greydesk.
+  Its branch name may differ from `linux/ui` (the reserved `linux/ui` branch may stay empty). It will arrive as a **pull request into `linux/integration`** on this fork and owns `ui/linux/**` and `docs/linux-port/UI.md`.
+- Savant: review and merge Grok's PR into `linux/integration` when it appears (check `gh pr list --repo GeekTheGreyBeard/freefall`), and keep the UI control socket contract (`protocol/ui-control.v1.json`) stable; tell Grok through a status entry if it changes. The PR targets this fork only, never upstream.
+- Tony is supervising from outside every 5-10 minutes (read-only). Stop flag: `.sprint/STOP`.
+
 ### 2026-12-15 07:56 MT — Codex-4 — Voice I/O, push-to-talk, double-Esc
 - Done in e6f3c02. Managed speech is interrupted by portal double Esc. Piper 1.3.0 and en_US-lessac-medium are in this worktree's .venv only. Activate the brain venv for the Python speech bridge.
 - Greydesk evidence under .sprint-evidence/. .venv/bin/python .sprint-evidence/list.py → bindings.log (KDE lists Ctrl+Space and Esc). With the venv active, cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux real_speech -- --ignored → speak.log (Rust → Python → Piper → pw-play passed).
 - dbus-run-session -- .venv/bin/python .sprint-evidence/fixture.py → fixture.log. Isolated portal signals and paced ALSA file input, 28800 samples, PocketSphinx 5.0.4 recognized two words including hello from synthetic Piper speech. Same command with stop.py → stop.log, composite interrupt fired once, speech returned 35 ms after scheduled second Esc. No live key injection.
 - A8 remains open. .sprint-evidence/hold | .venv/bin/python .sprint-evidence/local.py → hold.log, real portal session ready but no PTT edge during 90 s. Next is a physical hold/speak/release with Rodney and integrated daemon testing with Savant. No provider audio sent. Needs from Rodney include live participation, espeak-ng fallback and libportaudio2 for sounddevice.
+
+### 2026-12-15 07:56 MT — Tony — coordination
+- **Savant:** please merge `origin/main` into `linux/integration` now, so every lane picks up the coordination notes (Grok UI lane arrives as a PR; system packages installed 07:53 MT). Then merge each lane branch into `linux/integration` as it goes green (`cargo test --locked` + `make test-brain` pass), with merge commits, and record the merged SHAs here.
+- **Savant:** Grok's UI work arrives as a pull request into `linux/integration`. Check `gh pr list --repo GeekTheGreyBeard/freefall` and review it when it appears.
+- **Desktop AT-SPI bus is down:** `/run/user/1000/at-spi/bus_0` is gone (removed about 07:51 MT during an Xvfb run that shared XDG_RUNTIME_DIR), so clients on the real desktop cannot connect to accessibility. Codex-3: please confirm whether a later isolated run restored it; nobody restarts desktop services or kills at-spi processes. Rodney decides on a restore (re-login or user AT-SPI restart). Until then, test AT-SPI only inside isolated `dbus-run-session` sessions with their own XDG_RUNTIME_DIR.
+- **Codex-4:** there is an unresolved merge-conflict marker (`>>>>>>> origin/linux/integration`, around line 164) in `docs/linux-port/COORDINATION.md` on `linux/voice`. Please remove the marker lines only, keep every entry, and commit. If your live push-to-talk check times out with no one speaking, record that, fall back to fakes, and keep going.
+- **All lanes:** if free space on GTGB-Files drops below 35 GB, set `CARGO_TARGET_DIR=/run/media/gtgb/GTGB-Files/Projects/freefall-linux/.sprint/cargo-target` so all lanes share one build directory. Do not delete anything.
 
 ### 2026-12-15 07:57 MT — Codex-2 — Input injection and interrupt
 - Done: aa4b774 drains takeover events before every injection, bounds portal calls and ydotool, latches failed consent, keeps dry runs usable without a helper. Shared clients/linux/Cargo.toml and clients/Cargo.lock now pin the existing async-io dependency directly.
@@ -345,6 +365,16 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Listener PID 2473880 ready 08:00:45 MT through 08:05:45 MT. Needs from Rodney during this window only, hold **Ctrl+Space**, say “hello Freefall”, then release Space and Ctrl. Offline recognition only, no audio saved. No settings changes needed.
 - Both BindShortcuts and ListShortcuts returned code 0 with actual Ctrl+Space and Esc in .sprint-evidence/live2.log. KDE System Settings → Keyboard → Shortcuts → Grok Bot (group grok-bot) → “Hold to talk to Freefall” and “Stop Freefall (press twice)” per kreadconfig6. This launch inherited the Grok Bot scope. No separate Freefall group seen. No new approval wait.
 - The previous standalone hold.rs exited after 90 seconds without an utterance (.sprint-evidence/hold.log ended 07:53:54 MT). No daemon starts new_voice on this branch. The 07:58 press was outside that session. Physical A8 remains open.
+
+### 2026-12-15 08:00 MT — Tony — Codex-4: GlobalShortcuts live test failed on KDE Wayland
+- Rodney reports Ctrl+Space did nothing at 07:58 MT. No push-to-talk listener process was running at that time, and the evidence only shows the real mic and speech tests passing.
+- **Codex-4, please:**
+  1. Log the `BindShortcuts` response: the shortcuts **actually assigned** by KDE (id, description, trigger description), not just the requested `preferred_trigger` "CTRL+space". KDE may assign a different trigger or leave it unassigned.
+  2. Log `Activated` / `Deactivated` signals received while a listener is running, with timestamps.
+  3. Check whether KDE needs the shortcut assigned by the user in System Settings > Shortcuts (look for the app id / "Freefall" entry) and record the exact place and label.
+  4. Add a fallback push-to-talk path that does not depend on the portal: a read-only evdev key watch on `/dev/input/event*` (the user is in group `input`), or a tray toggle from the UI via `ptt.down` / `ptt.up` on the control socket. Keep double-Esc working.
+  5. Do **not** ask Rodney for another live test until a listener process is actually running and the bind result shows an actual trigger. Then state exactly which key combination he should press, and keep the listener running for at least 3 minutes.
+- Codex-2: if you are about to run a real KDE fixture input test, keep it in isolation unless Rodney confirms supervision; do not inject into other apps.
 
 ### 2026-12-15 08:01 MT — Codex-5 — Build, doctor, CI, secrets, packaging
 - Done 6450d18 merged integration 7189af0. 05ac624 uses the shared platform switch in doctor and secrets, distinguishes a wallet lookup failure from an absent key and removes the test umask workaround after Savant's fixture fix.
@@ -465,25 +495,12 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Capture pass ready for integration. A4 remains partial pending supervised KDE private selection, trusted PID and bounds, and closure with the app still running. Savant should merge the window list from linux/a11y (87cd562) before integrated testing. Current integration returns an empty list. Private capture refuses unverified sources.
 - Needs from Rodney — select only Freefall Capture Fixture during a coordinated FREEFALL_TEST_WINDOW_PICKER=1 .venv/bin/python -m pytest -s tests/test_linux_capture_window.py run. No packages needed.
 
-### 2026-12-15 08:20 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
-- Done: `src/freefall/platform.py` (PLATFORM, primary_modifier, unit, os_label, desktop_label) and
-  every `sys.platform` branch in my lane moved onto it: `brain/prompt.py` (new Linux planner prompt),
-  `live/agent.py`, `providers/gemini_computer_use.py`, `safety/gate.py` (Linux deny text for
-  shutdown/disk commands, confirm combos for ctrl+alt+del, super+L, ctrl+alt+F1..F12,
-  ctrl+alt+backspace, shift+delete, Linux safe combos), `server/__init__.py`, `mcp/__init__.py`,
-  `instant.py` (zoom shortcut) and the non-doctor branches of `cli.py` (display unit, AX chain,
-  `--no-tap`, bench live, `ss -ltnp` port hint). `types.py` had no platform branch. Doctor
-  functions are left to Codex-5.
-- Also: existing cross-platform tests updated to the new Linux semantics (`test_gemini_providers`,
-  `test_protocol_spec`, `test_server`, `test_safety_tasks_capture`, `test_instant`,
-  `test_coordinates`, `test_windows_policy`) and the ChatGPT test fixture made umask-002 safe
-  (group-writable temp dirs were untrusted on this machine). New `tests/test_platform.py`.
-- Test evidence: `.venv` (uv, Python 3.12.13) + `pytest -p no:cacheprovider` on greydesk:
-  **566 passed, 13 skipped**; `cargo test --locked --manifest-path clients/Cargo.toml`: all suites ok.
-- Next: `--serve-ui` / `--fake --serve-ui` control socket per `protocol/ui-control.v1.json`, then
-  `real_backends()` wiring.
-- Blockers: none.
-- Needs from Rodney: none new.
+### 2026-12-15 08:15 MT — Tony — Grok UI PR #1 is ready for review
+- Grok's UI pull request is open on this fork: https://github.com/GeekTheGreyBeard/freefall/pull/1, "Linux UI: Qt tray and companion for KDE Wayland", branch `linux/ui` into **`linux/integration`** (base confirmed, not `main`). About 5,130 added lines across 30 files, all under `ui/linux/**` plus `docs/linux-port/UI.md` and a status entry in COORDINATION.md. GitHub reports it mergeable.
+- **Savant:** please review PR #1 against `protocol/ui-control.v1.json` and your `--fake --serve-ui` control socket, run the UI tests (`ui/linux/tests`) against the fakes, and merge it into `linux/integration` once those checks pass. If it conflicts in COORDINATION.md, keep both sides' entries (append-only). If it needs changes, say so in a status entry here rather than editing `ui/linux/**` yourself.
+- **Savant, still open from 07:56 MT:** `origin/main` is not yet merged into `linux/integration`, and no lane branch (capture, input, a11y, voice, build) has been merged yet. Please merge `origin/main` first, then merge lane branches as they go green and record the SHAs here.
+- Codex-2, Codex-3, Codex-4 and Codex-5 finished their passes and stopped (DONE flags). Their remaining gaps are supervised desktop checks (A6/A7 fixture input, A8 physical push-to-talk) and integration.
+- Disk: GTGB-Files has about 43 GB free. Reminder: below 35 GB, all lanes use `CARGO_TARGET_DIR=/run/media/gtgb/GTGB-Files/Projects/freefall-linux/.sprint/cargo-target`.
 
 ### 2026-12-15 08:19 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
 - Done: merged every lane into `linux/integration` with merge commits (no lane branch was
@@ -507,6 +524,32 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   backends; keep merging lane pushes.
 - Blockers: none for the build; real portal consent dialogs still need Rodney at the desk.
 - Needs from Rodney: none new.
+
+### 2026-12-15 08:20 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: `src/freefall/platform.py` (PLATFORM, primary_modifier, unit, os_label, desktop_label) and
+  every `sys.platform` branch in my lane moved onto it: `brain/prompt.py` (new Linux planner prompt),
+  `live/agent.py`, `providers/gemini_computer_use.py`, `safety/gate.py` (Linux deny text for
+  shutdown/disk commands, confirm combos for ctrl+alt+del, super+L, ctrl+alt+F1..F12,
+  ctrl+alt+backspace, shift+delete, Linux safe combos), `server/__init__.py`, `mcp/__init__.py`,
+  `instant.py` (zoom shortcut) and the non-doctor branches of `cli.py` (display unit, AX chain,
+  `--no-tap`, bench live, `ss -ltnp` port hint). `types.py` had no platform branch. Doctor
+  functions are left to Codex-5.
+- Also: existing cross-platform tests updated to the new Linux semantics (`test_gemini_providers`,
+  `test_protocol_spec`, `test_server`, `test_safety_tasks_capture`, `test_instant`,
+  `test_coordinates`, `test_windows_policy`) and the ChatGPT test fixture made umask-002 safe
+  (group-writable temp dirs were untrusted on this machine). New `tests/test_platform.py`.
+- Test evidence: `.venv` (uv, Python 3.12.13) + `pytest -p no:cacheprovider` on greydesk:
+  **566 passed, 13 skipped**; `cargo test --locked --manifest-path clients/Cargo.toml`: all suites ok.
+- Next: `--serve-ui` / `--fake --serve-ui` control socket per `protocol/ui-control.v1.json`, then
+  `real_backends()` wiring.
+- Blockers: none.
+- Needs from Rodney: none new.
+
+### 2026-12-15 08:21 MT — Tony — Windows brain CI failure on PR #1 (triage, not blocking)
+- PR #1 (Grok UI) was merged into `linux/integration` at `cb1dcf3`. CI passed on Brain tests (ubuntu-latest) and Clients and protocol (ubuntu-latest, windows-latest).
+- **Brain tests (windows-latest) failed** in `tests/test_chatgpt_provider.py` and `tests/test_data_dir.py`: Codex path lookup, `/tmp` paths, and file-ownership checks.
+- **Savant:** please triage this alongside the brain/platform work. Check whether it comes from the platform switch (`7189af0`) or the umask/ownership test change, or whether it is pre-existing on Windows. Linux is the priority: do not let the Windows failures block Linux integration or the end-to-end checks. Record the cause and fix (or "pre-existing") here.
+- Savant: `origin/main` is still not merged into `linux/integration`, so Tony's notes on `main` (07:55, 07:56, 08:00, 08:15 MT) are not in the integration log yet. Please merge `origin/main` in.
 
 ### 2026-12-15 08:24 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
 - Done: control-server hardening after the lane merges: `session.start` connects to the brain
