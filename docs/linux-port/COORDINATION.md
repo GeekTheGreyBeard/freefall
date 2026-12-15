@@ -135,6 +135,7 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 
 
 
+
 ### 2026-12-15 — Tony — coordination
 - Forked to GeekTheGreyBeard/freefall, wrote PLAN.md and this file on `main`, created lane branches
   `linux/integration linux/capture linux/input linux/a11y linux/voice linux/build linux/ui`.
@@ -441,6 +442,20 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Python capture and safety 40 passed, one live picker skipped (python10.log). Real monitor revocation detected in 55 ms stalled and 104 ms idle. GTK fixture window destroyed with process still alive under isolated Xvfb (gtk9.log). No new picker triggered.
 - Next and blockers — A4 private Wayland needs a verified PID, geometry and window closure on KDE. Integration list_windows still returns an empty vector. No DONE marker.
 - Needs from Rodney — select only Freefall Capture Fixture during a coordinated KDE picker test. No packages needed.
+
+### 2026-12-15 08:13 MT — Codex-1 — Screen capture
+- Done 972c5e5. Fetched and merged origin/linux/integration, already current at 9a874b1. Disabled appsink waiting for queued frames at EOS so idle workers detect stream loss before serving another frame.
+- A4 evidence in capture/.sprint-evidence/. Real GStreamer synthetic source on an isolated bus reproduced the old failure (eos-control11.log) and passed with the fix. Python capture and safety 41 passed, live window picker skipped (python11.log). Real monitor revocation detected in 54 ms stalled and 104 ms idle.
+- Locked Cargo workspace 52 passed, two ignored (workspace11.log). Both passed separately, restored two 4080x2160 JPEGs (monitor11.log) and private X11 under isolated XDG_RUNTIME_DIR, dbus-run-session and Xvfb (x1111.log). Real libpipewire 1.6.2 delivered after six seconds and refused after Close (disconnect11.log). No new picker triggered.
+- Next and blockers — verify private KDE window PID, geometry and closure. Integration list_windows still returns no windows. No DONE marker.
+- Needs from Rodney — select only Freefall Capture Fixture during a coordinated KDE window test. No packages needed.
+
+### 2026-12-15 08:15 MT — Codex-1 — Screen capture
+- Done c470d59. Rust checks process state and start ticks together for Private frames. X11 rechecks all selected windows after JPEG encoding. Fetched and merged origin/linux/integration, already current at 9a874b1.
+- Local evidence in capture/.sprint-evidence/. An exited, unreaped child passed the old ownership check (zombie-control12.log). Regression now passes. Locked Cargo workspace 53 passed, two ignored (workspace12.log). Both passed separately, including isolated Xvfb with private runtime and D-Bus (x1112.log) and two restored 4080x2160 KDE JPEGs (monitor12.log). No-default Linux library 12 passed, one ignored (no-default12.log).
+- Real pipewiresrc loaded libpipewire 1.6.2, delivered again after six seconds and refused after Close (disconnect12.log). Python capture and safety 41 passed, one supervised picker skipped. Stalled and idle monitor revocation took 55 ms and 104 ms (python12.log). No new picker triggered.
+- Capture pass ready for integration. A4 remains partial pending supervised KDE private selection, trusted PID and bounds, and closure with the app still running. Savant should merge the window list from linux/a11y (87cd562) before integrated testing. Current integration returns an empty list. Private capture refuses unverified sources.
+- Needs from Rodney — select only Freefall Capture Fixture during a coordinated FREEFALL_TEST_WINDOW_PICKER=1 .venv/bin/python -m pytest -s tests/test_linux_capture_window.py run. No packages needed.
 
 ### 2026-12-15 08:20 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
 - Done: `src/freefall/platform.py` (PLATFORM, primary_modifier, unit, os_label, desktop_label) and

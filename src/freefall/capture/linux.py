@@ -22,6 +22,9 @@ from PIL import Image
 BUS = "org.freedesktop.portal.Desktop"
 PATH = "/org/freedesktop/portal/desktop"
 CAST = "org.freedesktop.portal.ScreenCast"
+# Do not hold EOS behind a queued frame while the client is idle. The
+# worker must see stream loss before it can serve that frame.
+FRAME_SINK = "appsink name=frames sync=false max-buffers=1 drop=true wait-on-eos=false"
 
 
 def token(key, replacement=None):
@@ -165,7 +168,7 @@ class Portal:
         gst = self.gst
         pipe = gst.parse_launch(f"pipewiresrc name=source fd={fd} path={int(node)} do-timestamp=true ! "
                                 "videoconvert ! video/x-raw,format=RGB ! "
-                                "appsink name=frames sync=false max-buffers=1 drop=true")
+                                + FRAME_SINK)
         self.pipes.append((pipe, fd))
         source = pipe.get_by_name("source")
         configure_source(source, self.private)
