@@ -279,7 +279,11 @@ impl Accessibility for Backend {
     }
 }
 
+#[path = "windows/mod.rs"]
+mod windows;
+
 pub fn list_windows() -> Vec<WindowInfo> {
+    if let Some(windows) = windows::list() { return windows; }
     let Ok(bus) = connect() else { return Vec::new() };
     let mut windows = Vec::new();
     for (name, path) in apps(&bus).unwrap_or_default() {
@@ -355,6 +359,7 @@ mod tests {
             sleep(Duration::from_millis(100));
         };
         assert!(list_windows().iter().any(|w| w.owner == target && w.on_screen));
+        assert_eq!(table.len(), 3, "protected descendant must be absent");
         assert_eq!(table.iter().filter(|e| e.role == "field").count(), 1);
         assert!(!table.iter().any(|e| e.title.as_deref() == Some("Excluded field")
             || e.value.as_deref() == Some("excluded-fixture-content")));

@@ -15,6 +15,6 @@ with tempfile.TemporaryDirectory(dir=os.getcwd(), prefix=".ax") as runtime:
         env.pop(key, None)
     env.update(XDG_RUNTIME_DIR=runtime, XDG_SESSION_TYPE="x11", GDK_BACKEND="x11", NO_AT_BRIDGE="0")
     subprocess.run(["dbus-run-session", "--", "xvfb-run", "-a", "cargo", "test",
-                    "--locked", "-p", "freefall-linux", "--lib", "gtk_fixture",
-                    "--", "--ignored", "--nocapture"], env=env, check=True)
+                    "--locked", "-p", "freefall-linux", "--lib", "_fixture",
+                    "--", "--ignored", "--nocapture", "--test-threads=1"], env=env, check=True)
 PY
