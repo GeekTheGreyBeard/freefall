@@ -123,7 +123,7 @@ def _perm_checks_macos() -> list[tuple[str, str, str]]:
 
 
 def _perm_checks() -> list[tuple[str, str, str]]:
-    if sys.platform == "win32":
+    if PLATFORM == "windows":
         return _perm_checks_windows()
     return _perm_checks_macos()
 
@@ -215,10 +215,6 @@ APP_PROVIDERS = {"openrouter": "openrouter", "openai": "openai", "anthropic": "a
 APP_KEYS_ENV = "FREEFALL_APP_KEYS"
 
 
-def app_keychain_service() -> str:
-    return os.environ.get("FREEFALL_KEYCHAIN_SERVICE") or APP_ID
-
-
 def _run_quiet(argv: list[str]):
     import subprocess
 
@@ -241,8 +237,9 @@ def app_selection(run=_run_quiet) -> tuple[str | None, bool | None]:
     account = KEY_ENV_FOR.get(APP_PROVIDERS.get(name.lower(), ""))
     if account is None:
         return name, None
-    k = run(["/usr/bin/security", "find-generic-password", "-s", app_keychain_service(), "-a", account])
-    return name, (None if k is None else k.returncode == 0)
+    from .secrets import keychain_present
+
+    return name, keychain_present(account, run)
 
 
 def selected_key_report(cfg: Config, app_provider: str | None, app_key_saved: bool | None) -> list[str]:
@@ -306,7 +303,7 @@ def doctor_fixes(perms: list[tuple[str, str, str]], key_vendors: set[str], local
                      f"open 'x-apple.systempreferences:com.apple.preference.security?{pane}'")
     vendor, _ = split_spec(cfg.provider)
     usable = bool(key_vendors) or bool(local_up)
-    if not usable and sys.platform == "win32":
+    if not usable and PLATFORM == "windows":
         fixes.append("No model is reachable. Set $env:OPENROUTER_API_KEY in PowerShell or start Ollama. "
                      "For an offline demo run freefall run --provider fake:demo --text hi")
     elif not usable:
@@ -392,6 +389,12 @@ def _port_open(host: str, port: int) -> bool:
 
 def cmd_doctor(args) -> int:
     cfg = _config_from_args(args)
+    if PLATFORM == "linux":
+        from .doctor_linux import report
+
+        specs = args.ping_spec or [s for v, s in DEFAULT_PING_MODELS.items() if cfg.api_key(v)]
+        pings = [asyncio.run(_ping(spec, cfg)).startswith("ok") for spec in specs] if args.ping else []
+        return report(cfg, args.json, pings)
     print(f"freefall {__version__} doctor\n")
     print("Permissions (granted to the app that runs this terminal):")
     perms = _perm_checks()
@@ -401,7 +404,7 @@ def cmd_doctor(args) -> int:
         from .capture.displays import cursor_position, list_displays
 
         print("\nDisplays:")
-        unit = "px" if sys.platform == "win32" else "pt"
+        unit = display_unit()
         for d in list_displays():
             main = " main" if d.is_main else ""
             print(f"  id {d.display_id}{main}: origin ({d.x:.0f},{d.y:.0f}) {d.width_pt:.0f}x{d.height_pt:.0f} {unit} @{d.scale:g}x")
@@ -419,11 +422,11 @@ def cmd_doctor(args) -> int:
     for vendor, status in local:
         print(f"  {vendor:<18} {status}")
     print(f"\nConfigured: provider={cfg.provider} decider={cfg.decider} stt={cfg.stt}")
-    selection = (None, None) if sys.platform == "win32" else app_selection()
+    selection = (None, None) if PLATFORM == "windows" else app_selection()
     for line in selected_key_report(cfg, *selection):
         print(line)
     brain_up = _port_open("127.0.0.1", 8765)
-    how = "start with freefall serve" if sys.platform == "win32" else "Freefall.app starts one by itself; by hand: freefall serve"
+    how = "start with freefall serve" if PLATFORM == "windows" else "Freefall.app starts one by itself; by hand: freefall serve"
     print("Brain on 127.0.0.1:8765: " + ("running" if brain_up else f"not running ({how})"))
     if args.ping:
         print("\nPing (tiny text request, a fraction of a cent each):")
@@ -822,6 +825,8 @@ def build_parser() -> argparse.ArgumentParser:
     common(d)
     d.add_argument("--ping", action="store_true", help="send a tiny request to each provider with a key")
     d.add_argument("--ping-spec", action="append", help="provider spec to ping (repeatable)")
+    if PLATFORM == "linux":
+        d.add_argument("--json", action="store_true", help="output ui-control.v1 doctor checks")
     d.set_defaults(func=cmd_doctor)
 
     rp = sub.add_parser("replay", help="print a recorded run (JSONL) with its timing table")

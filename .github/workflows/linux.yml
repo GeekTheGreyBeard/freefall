@@ -1,0 +1,39 @@
+name: Linux
+on:
+  push:
+    branches: [main, 'linux/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install uv==0.11.17
+      - run: make test-brain
+      - run: make test-clients
+      - run: make demo
+  xvfb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      XDG_SESSION_TYPE: x11
+      GDK_BACKEND: x11
+      GTK_A11Y: atspi
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install uv==0.11.17
+      - run: make venv
+      - run: dbus-run-session -- xvfb-run -a .venv/bin/python packaging/linux/headless.py
+      - run: dbus-run-session -- xvfb-run -a make test-linux

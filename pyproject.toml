@@ -12,6 +12,7 @@ requires-python = ">=3.11"
 authors = [{ name = "Freefall contributors" }]
 classifiers = [
   "Operating System :: MacOS :: MacOS X",
+  "Operating System :: POSIX :: Linux",
   "Operating System :: Microsoft :: Windows",
   "Programming Language :: Python :: 3",
   "License :: OSI Approved :: MIT License",
@@ -70,6 +71,10 @@ dependencies = [
 
 [project.optional-dependencies]
 # Live microphone input. Not needed for --voice-file.
+linux = [
+  "dbus-next==0.2.3; sys_platform == 'linux'",
+  "sounddevice==0.5.6; sys_platform == 'linux'",
+]
 voice = ["sounddevice==0.5.6"]
 dev = ["pytest==9.2.0", "iniconfig==2.3.1", "packaging==26.4", "pluggy==1.7.0", "pygments==2.21.0"]
 
