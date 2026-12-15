@@ -103,3 +103,37 @@ def test_private_stream_closure_and_padding():
     with pytest.raises(RuntimeError, match="stopped"):
         portal.grab(request)
     assert pipe.get_by_name.return_value.emit.call_count == 1
+
+
+@pytest.mark.parametrize("private,disconnect,repeat", [
+    (True, True, False), (False, True, True), (False, False, False),
+])
+def test_pipewire_disconnect_policy(private, disconnect, repeat):
+    from unittest.mock import Mock
+
+    source = Mock()
+    source.find_property.side_effect = lambda name: name != "on-disconnect" or disconnect
+    linux.configure_source(source, private)
+    expected = {"on-disconnect": "error"} if disconnect else {}
+    if repeat:
+        expected["keepalive-time"] = 250
+    assert dict(call.args for call in source.set_property.call_args_list) == expected
+
+
+def test_disconnect_during_sample_discards_frame():
+    from unittest.mock import Mock
+
+    portal = linux.Portal.__new__(linux.Portal)
+    portal.closed = False
+    portal.glib = Mock()
+    portal.glib.MainContext.default.return_value.pending.return_value = False
+    portal.gst = Mock(SECOND=1, MessageType=Mock(ERROR=1, EOS=2))
+    portal.streams = [(7, {"size": (1, 1)})]
+    pipe = Mock()
+    pipe.get_bus.return_value.pop_filtered.side_effect = [None, object()]
+    sample = pipe.get_by_name.return_value.emit.return_value
+    sample.get_caps.return_value.get_structure.return_value.get_value.return_value = 1
+    sample.get_buffer.return_value.extract_dup.return_value = bytes(4)
+    portal.pipes = [(pipe, 0)]
+    with pytest.raises(RuntimeError, match="stopped"):
+        portal.grab({"region": [0, 0, 1, 1]})

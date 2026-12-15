@@ -114,11 +114,14 @@ class Portal:
             None, 0, 10000, None, None)
         fd = fds.get(reply.unpack()[0])
         gst = self.gst
-        pipe = gst.parse_launch(f"pipewiresrc fd={fd} path={int(node)} do-timestamp=true ! "
+        pipe = gst.parse_launch(f"pipewiresrc name=source fd={fd} path={int(node)} do-timestamp=true ! "
                                 "videoconvert ! video/x-raw,format=RGB ! "
                                 "appsink name=frames sync=false max-buffers=1 drop=true")
         self.pipes.append((pipe, fd))
-        pipe.set_state(gst.State.PLAYING)
+        source = pipe.get_by_name("source")
+        configure_source(source, self.private)
+        if pipe.set_state(gst.State.PLAYING) == gst.StateChangeReturn.FAILURE:
+            raise RuntimeError("PipeWire could not start. Check the selected source and screen sharing.")
 
     def alive(self):
         context = self.glib.MainContext.default()
@@ -154,6 +157,16 @@ class Portal:
             os.close(fd)
         self.bus.call_sync(BUS, self.handle, "org.freedesktop.portal.Session", "Close",
                            None, None, 0, 2000, None)
+
+
+def configure_source(source, private):
+    # Older plugins lack on-disconnect. Never repeat a frame unless the
+    # source can report disconnection, and never repeat Private pixels.
+    if source.find_property("on-disconnect"):
+        source.set_property("on-disconnect", "error")
+        if not private and source.find_property("keepalive-time"):
+            # An unchanged desktop may produce no damage for several seconds.
+            source.set_property("keepalive-time", 250)
 
 
 def validate(streams, request):
