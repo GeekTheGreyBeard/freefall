@@ -168,6 +168,11 @@ impl Driver {
                 || live.lock().unwrap().state.stopped,
             ))?),
         };
+        let consent = if self.backend == "portal-remote-desktop" {
+            Self::wait_after_consent(&live)
+        } else {
+            Ok(())
+        };
         let mut current = live.lock().unwrap();
         if current.state.stopped {
             return Err("Stopped during input setup".into());
@@ -176,7 +181,24 @@ impl Driver {
             sink,
             releases: vec![],
         });
-        Ok(())
+        consent
+    }
+    // The click granting consent is itself real input. Wait out its quiet
+    // period once. Any later activity cancels this plan, including another Esc.
+    fn wait_after_consent(live: &Mutex<Live>) -> Result<(), String> {
+        let mut current = live.lock().unwrap();
+        current.poll();
+        let grant_activity = current.state.activity;
+        while !current.state.stopped
+            && current.state.activity == grant_activity
+            && current.state.check().is_err()
+        {
+            drop(current);
+            thread::sleep(Duration::from_millis(5));
+            current = live.lock().unwrap();
+            current.poll();
+        }
+        current.state.check()
     }
     fn run(&self, events: &[E]) -> Result<(), String> {
         let live = self.live.as_ref().unwrap();
@@ -263,6 +285,16 @@ impl Driver {
         Ok(())
     }
 }
+impl Drop for Driver {
+    fn drop(&mut self) {
+        // The polling thread may still hold an Arc when the helper exits.
+        // Finish releasing keys and closing the session on the caller thread.
+        if let Some(live) = &self.live {
+            let device = live.lock().unwrap().device.take();
+            drop(device);
+        }
+    }
+}
 impl Input for Driver {
     fn name(&self) -> &'static str {
         "hid-events"
@@ -304,6 +336,25 @@ mod tests {
             Ok(())
         }
     }
+    #[test]
+    fn consent_quiet_period_observes_takeover() {
+        let live = Arc::new(Mutex::new(Live::default()));
+        live.lock().unwrap().state.feed(false, Instant::now());
+        let other = live.clone();
+        let takeover = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(30));
+            other.lock().unwrap().state.feed(false, Instant::now());
+        });
+        let start = Instant::now();
+        assert!(Driver::wait_after_consent(&live).unwrap_err().starts_with("Paused"));
+        takeover.join().unwrap();
+        assert!(start.elapsed() < Duration::from_millis(300));
+        let click = Instant::now() - Duration::from_millis(975);
+        live.lock().unwrap().state.feed(false, click);
+        Driver::wait_after_consent(&live).unwrap();
+        assert!(click.elapsed() >= Duration::from_secs(1));
+    }
+
     #[test]
     fn no_device_for_dry_background_or_private() {
         let mut d = Driver::new(DisplayServer::X11).unwrap();

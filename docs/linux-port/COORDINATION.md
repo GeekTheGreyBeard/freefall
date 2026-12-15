@@ -205,3 +205,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   `real_backends()` wiring.
 - Blockers: none.
 - Needs from Rodney: none new.
+
+### 2026-12-15 08:00 MT — Codex-2 — Input injection and interrupt
+- Done: merged Savant's 7189af0 in beabe21 and preserved both status histories.
+- Test evidence: cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux passed (.sprint-evidence/recheck.log).
+- Next: check portal consent activity and cancellation during setup, rerun fixtures.
+- Blockers: physical A6/A7 and integrated session wiring remain outstanding. No KDE consent prompt.
+- Needs from Rodney: supervised KDE fixture and physical input checks.

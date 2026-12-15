@@ -22,8 +22,7 @@ async fn bounded<F: Future<Output = Result<(), ashpd::Error>>>(call: F) -> Resul
     .await
 }
 
-async fn cancelled(stopped: impl Fn() -> bool) -> Result<Vec<Monitor>, String> {
-    let start = Instant::now();
+async fn cancelled<T>(stopped: impl Fn() -> bool, start: Instant) -> Result<T, String> {
     loop {
         if stopped() {
             return Err("Stopped while requesting desktop permission".into());
@@ -58,9 +57,14 @@ impl Portal {
         let err = |_| {
             "Remote desktop unavailable or denied. Grant keyboard, pointer and screen sharing, or explicitly choose a fallback.".to_string()
         };
-        let remote = RemoteDesktop::new().await.map_err(err)?;
-        let session = remote.create_session().await.map_err(err)?;
-        let result = race(cancelled(stopped), async {
+        let start = Instant::now();
+        let (remote, session) = race(cancelled(&stopped, start), async {
+            let remote = RemoteDesktop::new().await.map_err(err)?;
+            let session = remote.create_session().await.map_err(err)?;
+            Ok((remote, session))
+        })
+        .await?;
+        let result = race(cancelled(stopped, start), async {
             let devices = DeviceType::Keyboard | DeviceType::Pointer;
             remote
                 .select_devices(&session, devices, None, PersistMode::DoNot)
@@ -184,5 +188,5 @@ fn unresponsive_portal_is_bounded() {
     let start = Instant::now();
     assert!(block_on(bounded(std::future::pending())).is_err());
     assert!(start.elapsed() < Duration::from_millis(300));
-    assert!(block_on(cancelled(|| true)).is_err());
+    assert!(block_on(cancelled::<()>(|| true, start)).is_err());
 }
