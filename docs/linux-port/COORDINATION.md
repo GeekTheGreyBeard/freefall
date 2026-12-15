@@ -248,3 +248,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   Rust workspace green.
 - Blockers: none.
 - Needs from Rodney: none new.
+
+### 2026-12-15 08:11 MT — Codex-1 — Screen capture
+- Done 409fb9d. The worker checks for revocation and target exit between requests. The private GTK test destroys the window while keeping its owner alive. Merged integration 9a874b1 in 15aa886, preserved both status histories and the existing lockfile, and dropped the redundant Linux-only serde_json declaration now provided by integration.
+- A4 local evidence in capture/.sprint-evidence/. Locked workspace 52 passed, two ignored (workspace10.log). Both passed separately, restored two 4080x2160 JPEGs (monitor10.log) and isolated X11 private fixture (x1110.log). Real libpipewire 1.6.2 delivered again after six seconds and refused after Close (disconnect9.log).
+- Python capture and safety 40 passed, one live picker skipped (python10.log). Real monitor revocation detected in 55 ms stalled and 104 ms idle. GTK fixture window destroyed with process still alive under isolated Xvfb (gtk9.log). No new picker triggered.
+- Next and blockers — A4 private Wayland needs a verified PID, geometry and window closure on KDE. Integration list_windows still returns an empty vector. No DONE marker.
+- Needs from Rodney — select only Freefall Capture Fixture during a coordinated KDE picker test. No packages needed.
