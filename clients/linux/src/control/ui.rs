@@ -702,6 +702,8 @@ enum Cmd {
         start: bool,
         reply: Sender<Result<(), String>>,
     },
+    /// Internal: stop the session after the confirm hook saw a Stop request.
+    Halt,
 }
 
 struct Loop {
@@ -844,6 +846,10 @@ impl Loop {
                     let _ = reply.send(Ok(()));
                 }
             }
+            Cmd::Halt => {
+                self.running.take();
+                self.end_session();
+            }
             Cmd::Ptt { down } => {
                 *self.server.shared.ptt_down.lock().unwrap() = down;
                 if self.fake {
@@ -901,8 +907,9 @@ impl Loop {
     }
 
     fn start_real(&mut self, text: Option<String>, mode: Mode, private: Option<String>) -> Result<String, String> {
-        let backends = crate::real_backends()?;
+        // Connect first: a missing brain must fail before any portal dialog.
         let transport = WsTransport::connect(&self.brain, Duration::from_secs(3))?;
+        let backends = crate::real_backends()?;
         let mut cfg = ClientConfig::new(crate::CLIENT_NAME);
         cfg.mode = mode;
         cfg.drive_consent = mode == Mode::Drive;
@@ -951,6 +958,7 @@ impl Loop {
                     }
                     Ok(Cmd::Stop { reply }) => {
                         let _ = reply.send(Ok(()));
+                        deferred.lock().unwrap().push_back(Cmd::Halt);
                         return false;
                     }
                     Ok(other) => deferred.lock().unwrap().push_back(other),

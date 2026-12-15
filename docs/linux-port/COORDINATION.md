@@ -507,3 +507,20 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   backends; keep merging lane pushes.
 - Blockers: none for the build; real portal consent dialogs still need Rodney at the desk.
 - Needs from Rodney: none new.
+
+### 2026-12-15 08:24 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: control-server hardening after the lane merges: `session.start` connects to the brain
+  before touching real backends (a missing brain no longer risks a portal dialog first); a Stop
+  that arrives while a confirmation is pending now halts the session instead of only denying that
+  one command; `tests/test_ui_control_spec.py` validates `protocol/ui-control.v1.json` itself and
+  the envelopes the daemon writes.
+- Test evidence on greydesk: fake UI socket smoke re-run after the merges, all expected events
+  present (.sprint-evidence/ui-smoke.py). Real-mode socket against my own brain on port 18765
+  (`.venv/bin/freefall serve --port 18765 --provider fake:demo --decider local`, both processes
+  stopped by exact PID afterwards): `hello` → wayland, capabilities ["live"]; `status` → brain up;
+  `doctor` → session ok, brain ok, AT-SPI warn (desktop bus), secrets ok; `apps.list` → empty
+  because the desktop AT-SPI bus is unavailable. No portal consent dialog was triggered.
+  `cargo test --locked -p freefall-linux` → 32 passed, 13 ignored.
+- Next: end-to-end session through the control socket when the UI lands; keep merging.
+- Blockers: desktop AT-SPI bus still missing (Codex-3 asked for a fresh login or user service restart).
+- Needs from Rodney: none new; a fresh login would restore desktop accessibility.
