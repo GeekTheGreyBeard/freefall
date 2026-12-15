@@ -55,30 +55,34 @@ impl Uinput {
         Ok(Self { device, bounds })
     }
 }
+fn encode(bounds: [i32; 4], a: Action) -> Result<Vec<InputEvent>, String> {
+    let event = InputEvent::new;
+    let abs = |v: f64, i: usize| {
+        let lo = f64::from(bounds[i]);
+        let hi = f64::from(bounds[i + 2]);
+        (lo..hi)
+            .contains(&v)
+            .then(|| ((v - lo) * 65535. / (hi - lo)) as i32)
+            .ok_or("Point outside desktop")
+    };
+    let events = match a {
+        Action::Key(k, d) | Action::Button(k, d) => vec![event(EventType::KEY.0, k, d.into())],
+        Action::Move(x, y) => vec![
+            event(EventType::ABSOLUTE.0, 0, abs(x, 0)?),
+            event(EventType::ABSOLUTE.0, 1, abs(y, 1)?),
+        ],
+        Action::Scroll(h, n) => vec![event(
+            EventType::RELATIVE.0,
+            if h { 6 } else { 8 },
+            if h { n } else { -n },
+        )],
+        _ => return Err("Unsupported uinput action".into()),
+    };
+    Ok(events)
+}
 impl Sink for Uinput {
     fn send(&mut self, a: Action) -> Result<(), String> {
-        let event = InputEvent::new;
-        let abs = |v: f64, i: usize| {
-            let lo = f64::from(self.bounds[i]);
-            let hi = f64::from(self.bounds[i + 2]);
-            (lo..hi)
-                .contains(&v)
-                .then(|| ((v - lo) * 65535. / (hi - lo)) as i32)
-                .ok_or("Point outside desktop")
-        };
-        let events = match a {
-            Action::Key(k, d) | Action::Button(k, d) => vec![event(EventType::KEY.0, k, d.into())],
-            Action::Move(x, y) => vec![
-                event(EventType::ABSOLUTE.0, 0, abs(x, 0)?),
-                event(EventType::ABSOLUTE.0, 1, abs(y, 1)?),
-            ],
-            Action::Scroll(h, n) => vec![event(
-                EventType::RELATIVE.0,
-                if h { 6 } else { 8 },
-                if h { n } else { -n },
-            )],
-            _ => return Err("Unsupported uinput action".into()),
-        };
+        let events = encode(self.bounds, a)?;
         self.device
             .emit(&events)
             .map_err(|_| "Could not write to /dev/uinput".into())
@@ -168,4 +172,24 @@ fn uinput_capabilities_only() {
     {
         eprintln!("{line}");
     }
+}
+
+#[test]
+fn uinput_fixture_events_without_device() {
+    let desktop = [-800, 20, 800, 620];
+    let events = |action| {
+        encode(desktop, action)
+            .unwrap()
+            .into_iter()
+            .map(|e| (e.event_type().0, e.code(), e.value()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(events(Action::Move(-800., 20.)), [(3, 0, 0), (3, 1, 0)]);
+    assert_eq!(events(Action::Move(0., 320.)), [(3, 0, 32767), (3, 1, 32767)]);
+    assert!(encode(desktop, Action::Move(800., 20.)).is_err());
+    assert_eq!(events(Action::Button(272, true)), [(1, 272, 1)]);
+    assert_eq!(events(Action::Button(272, false)), [(1, 272, 0)]);
+    assert_eq!(events(Action::Key(30, true)), [(1, 30, 1)]);
+    assert_eq!(events(Action::Key(30, false)), [(1, 30, 0)]);
+    assert_eq!(events(Action::Scroll(false, 1)), [(2, 8, -1)]);
 }

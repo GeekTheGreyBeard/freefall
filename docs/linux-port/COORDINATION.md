@@ -219,3 +219,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next: check held modifiers and rerun isolated tests.
 - Blockers: A6/A7 physical verification pending. No KDE dialog.
 - Needs from Rodney: supervised fixture and physical input checks.
+
+### 2026-12-15 08:02 MT — Codex-2 — Input injection and interrupt
+- Done: 42c4b1d checks pre-held modifiers before injection via evdev and X11; preserves agent-owned XTest modifiers.
+- Test evidence: cargo test --locked --manifest-path clients/Cargo.toml passed 54, two ignored. Same command with -p freefall-linux raw_double_escape -- --ignored --nocapture verified pre-held Ctrl and synthetic XI2 double Esc to teardown in 6.44 ms. /usr/bin/python3 tests/test_linux_input_portal.py passed private grant and denial. See .sprint-evidence/held-{workspace,xi2,portal}.log.
+- Next: verify fallback event encoding offline and finish the full brain run.
+- Blockers: no KDE consent dialog triggered. Physical KDE delivery and integrated A7 remain open.
+- Needs from Rodney: supervised fixture for physical tests.
