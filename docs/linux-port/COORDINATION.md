@@ -171,3 +171,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next — Final Wayland regression and privacy review.
 - Blockers — Desktop accessibility socket still missing, using isolated test sessions.
 - Needs from Rodney — See prior entry.
+
+### 2026-12-15 07:55 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
+- Done (68de35d) — A5 backend + core element_table verified on greydesk KDE Wayland in isolated D-Bus/runtime sessions. Includes 3a763b1 and fa23813, dynamic password transition rejects cached action. Stand-alone Python coordinate callback has no target binding, so left disabled for Linux AX reads.
+- Test evidence — cargo test --locked --manifest-path clients/Cargo.toml passed 48 default tests (.sprint-evidence/workspace.log). clients/linux/fixtures/test-atspi.sh passed 2 including X pointer stability (.sprint-evidence/gtk.log). In dbus-run-session with private XDG_RUNTIME_DIR and native Wayland, ran Linux lib test binary with FREEFALL_QT_PID and qt_read_only --ignored --nocapture for fresh Kate (38) and Dolphin (28), gtk_fixture --ignored --nocapture (3, protected field and descendants omitted). Logs .sprint-evidence/{kate-2,qt-final,gtkway-final}.log. No portal dialog triggered.
+- Next — Savant integrates, Codex-5 calls fixture CI script. Recheck existing apps after desktop bus recovery.
+- Blockers — Original desktop bus_0 still missing after initial Xvfb test. No service restart attempted. GNOME fallback and ax-value branch not live-tested. WebSocket end-to-end is integration scope.
+- Needs from Rodney — Restore desktop AT-SPI when convenient via fresh login or user service restart.
