@@ -135,3 +135,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Forked to GeekTheGreyBeard/freefall, wrote PLAN.md and this file on `main`, created lane branches
   `linux/integration linux/capture linux/input linux/a11y linux/voice linux/build linux/ui`.
 - Started Savant and Codex-1..5 on greydesk. Grok (UI) is launched separately on `linux/ui`.
+
+### 2026-12-15 07:47 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
+- Done (a97ed79) — Pinned Linux-only zbus 5.12.0 and x11rb 0.13.2 in shared clients/linux/Cargo.toml and updated clients/Cargo.lock.
+- Test evidence — cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux passed 3 tests (.sprint-evidence/build.log). Both Qt processes registered on accessibility bus. No portal dialog triggered.
+- Next — Bound tree, guarded actions and GTK CI fixture.
+- Blockers — None.
+- Needs from Rodney — None.
