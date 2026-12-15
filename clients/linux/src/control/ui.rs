@@ -973,9 +973,17 @@ impl Loop {
             return false;
         }
         match r.client.pump(Duration::from_millis(50)) {
-            Ok(Some(event)) => map_brain_event(&self.server, &event),
+            Ok(Some(event)) => {
+                if std::env::var_os("FREEFALL_UI_DEBUG").is_some() {
+                    eprintln!("brain event: {event:?}");
+                }
+                map_brain_event(&self.server, &event)
+            }
             Ok(None) => {}
             Err(e) => {
+                if std::env::var_os("FREEFALL_UI_DEBUG").is_some() {
+                    eprintln!("brain error: {e}");
+                }
                 self.server.broadcast("error", json!({"code": "brain", "message": e}));
                 return false;
             }
@@ -1019,6 +1027,7 @@ fn map_brain_event(server: &Server, event: &BrainEvent) {
         BrainEvent::Label(l) => server.broadcast("label", json!({"text": l.label})),
         BrainEvent::TaskUpdated(t) => server.broadcast("task", serde_json::to_value(t).unwrap_or(Value::Null)),
         BrainEvent::Ink(v) => server.broadcast("ink", v.clone()),
+        BrainEvent::Error(e) => server.broadcast("error", json!({"code": e.code, "message": e.message})),
         BrainEvent::Commands(c) => {
             for cmd in &c.cmds {
                 if let Some(t) = &cmd.target {

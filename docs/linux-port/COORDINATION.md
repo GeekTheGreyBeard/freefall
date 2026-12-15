@@ -538,3 +538,17 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next: drive-mode fixture test and the UI overlay once Grok's tray is ready.
 - Blockers: none.
 - Needs from Rodney: none.
+
+### 2026-12-15 08:35 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: brain `error` events now reach the UI (`error` event) instead of being dropped; optional
+  `FREEFALL_UI_DEBUG=1` prints brain events to the daemon's stderr. Attempted the drive-mode
+  fixture half of A11 (nested Xvfb, GTK fixture I launched, XTest injection): the session starts
+  but the scripted demo model refuses non-dry-run with `dry_run_only` ("The Demo model is
+  scripted and runs in dry-run only"), so no input is ever posted. Nothing was injected and the
+  fixture saw no events.
+- Test evidence: dry-run end-to-end still green (`.sprint-evidence/ui-e2e.sh`, exit 0);
+  `cargo test --locked -p freefall-linux` → 32 passed, 13 ignored.
+- Next: drive-mode fixture run needs a real vision model (or a provider key); A11's drive half
+  stays open until then. A11 dry-run half is verified above.
+- Blockers: no real model is configured for drive mode; the demo model is dry-run only.
+- Needs from Rodney: a model/provider key for drive-mode testing when convenient.
