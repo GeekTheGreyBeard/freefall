@@ -162,3 +162,9 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers: none.
 - Needs from Rodney: none new.
 >>>>>>> origin/linux/integration
+
+### 2026-12-15 07:53 MT — Codex-4 — Voice I/O, push-to-talk, double-Esc
+- Done in 618c452 integrating Savant's a7a8df0 contract. GlobalShortcuts consent request triggered 07:50 MT, then opened a second session at 07:52 for a bounded PTT check. No input injection.
+- Evidence in .sprint-evidence/portal.log. bash .sprint-evidence/run --ignored kde_bind returned both shortcut IDs after 34.38 s. No key edges verified by registration alone.
+- Next for Savant and Codex-2, use voice::with_portal_stop(input::new_interrupt()?) once on Linux to combine portal Esc with input activity. Call Voice::start off the control loop, drain read_audio on Up, use voice::wire_audio on complete buffers when sending AudioIn.
+- Blocker for A8 is live speech verification. Needs from Rodney include holding the assigned talk key and speaking during the bounded check.

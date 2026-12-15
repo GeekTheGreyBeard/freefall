@@ -2,13 +2,14 @@
 //! Keep the non-Send cpal stream on its own thread and release it on PTT up.
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{BufferSize, SampleRate, StreamConfig};
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Arc, Mutex, TryLockError, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 const RATE: u32 = 16_000;
 const MAX_SAMPLES: usize = RATE as usize * 120;
-const OPEN_ERROR: &str = "Cannot open the microphone. Check the default input in KDE Audio settings.";
+const OPEN_ERROR: &str =
+    "Cannot open the microphone. Check the default input in KDE Audio settings.";
 
 #[derive(Default)]
 struct Buffer {
@@ -27,9 +28,23 @@ impl Buffer {
 
     fn take(&mut self) -> Result<Vec<i16>, String> {
         if self.failed {
-            return Err("Recording interrupted or longer than two minutes. Please try again.".into());
+            return Err(
+                "Recording interrupted or longer than two minutes. Please try again.".into(),
+            );
         }
         Ok(std::mem::take(&mut self.samples))
+    }
+}
+
+pub(super) struct Reader(Arc<Mutex<Buffer>>);
+
+impl Reader {
+    pub(super) fn read(&self) -> Result<Vec<i16>, String> {
+        match self.0.try_lock() {
+            Ok(mut buffer) => buffer.take(),
+            Err(TryLockError::WouldBlock) => Ok(Vec::new()),
+            Err(TryLockError::Poisoned(_)) => Err(OPEN_ERROR.into()),
+        }
     }
 }
 
@@ -47,38 +62,48 @@ impl Recording {
         let audio = buffer.clone();
         let errors = buffer.clone();
         let buffer_for_timeout = buffer.clone();
-        let worker = thread::Builder::new().name("freefall-mic".into()).spawn(move || {
-            let Some(device) = cpal::default_host().default_input_device() else { return };
-            let config = StreamConfig {
-                channels: 1, sample_rate: SampleRate(RATE), buffer_size: BufferSize::Default,
-            };
-            let Ok(stream) = device.build_input_stream(
-                &config,
-                move |data: &[i16], _| audio.lock().unwrap().append(data),
-                move |_| errors.lock().unwrap().failed = true,
-                None,
-            ) else { return };
-            if stream.play().is_ok() && ready.send(()).is_ok() {
-                if release.recv_timeout(Duration::from_secs(120)).is_err() {
-                    drop(stream);
-                    // Discard a stuck shortcut's recording even if no release ever arrives.
-                    let mut b = buffer_for_timeout.lock().unwrap();
-                    b.failed = true;
-                    b.samples.clear();
+        let worker = thread::Builder::new()
+            .name("freefall-mic".into())
+            .spawn(move || {
+                let Some(device) = cpal::default_host().default_input_device() else {
+                    return;
+                };
+                let config = StreamConfig {
+                    channels: 1,
+                    sample_rate: SampleRate(RATE),
+                    buffer_size: BufferSize::Default,
+                };
+                let Ok(stream) = device.build_input_stream(
+                    &config,
+                    move |data: &[i16], _| audio.lock().unwrap().append(data),
+                    move |_| errors.lock().unwrap().failed = true,
+                    None,
+                ) else {
+                    return;
+                };
+                if stream.play().is_ok() && ready.send(()).is_ok() {
+                    if release.recv_timeout(Duration::from_secs(120)).is_err() {
+                        drop(stream);
+                        // Discard a stuck shortcut's recording even if no release ever arrives.
+                        let mut b = buffer_for_timeout.lock().unwrap();
+                        b.failed = true;
+                        b.samples.clear();
+                    }
                 }
-            }
-        }).map_err(|_| OPEN_ERROR.to_string())?;
-        started.recv_timeout(Duration::from_secs(5)).map_err(|_| OPEN_ERROR.to_string())?;
-        Ok(Self { stop, worker: Some(worker), buffer })
+            })
+            .map_err(|_| OPEN_ERROR.to_string())?;
+        started
+            .recv_timeout(Duration::from_secs(5))
+            .map_err(|_| OPEN_ERROR.to_string())?;
+        Ok(Self {
+            stop,
+            worker: Some(worker),
+            buffer,
+        })
     }
 
-    pub(super) fn finish(mut self) -> Result<Vec<i16>, String> {
-        self.close();
-        let samples = self.buffer.lock().unwrap().take()?;
-        if samples.is_empty() {
-            return Err("No microphone audio. Hold the talk key while speaking.".into());
-        }
-        Ok(samples)
+    pub(super) fn reader(&self) -> Reader {
+        Reader(self.buffer.clone())
     }
 
     fn close(&mut self) {
@@ -116,7 +141,10 @@ mod tests {
     fn real_microphone() {
         let recording = Recording::start().unwrap();
         thread::sleep(Duration::from_millis(600));
-        let count = recording.finish().unwrap().len();
+        let reader = recording.reader();
+        drop(recording);
+        let count = reader.read().unwrap().len();
+        assert!(reader.read().unwrap().is_empty());
         println!("mic: {count} mono PCM16 samples in 600 ms");
         assert!((4800..=12800).contains(&count));
     }
