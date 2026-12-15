@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import array
 import asyncio
+import shutil
+import sys
 import wave
 from pathlib import Path
 from typing import AsyncIterator
@@ -65,11 +67,44 @@ async def wav_chunks(path: str | Path, realtime: bool = True, chunk_ms: int = CH
         yield pcm[i : i + step], rate
 
 
+async def _pulse_chunks(rate: int, blocksize: int) -> AsyncIterator[tuple[bytes, int]]:
+    """PipeWire's Pulse compatibility server when PortAudio isn't installed."""
+    proc = await asyncio.create_subprocess_exec(
+        "parec", "--raw", "--format=s16le", "--channels=1", f"--rate={rate}", "--latency-msec=30",
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+    )
+    try:
+        assert proc.stdout is not None
+        while True:
+            yield await proc.stdout.readexactly(blocksize * 2), rate
+    except asyncio.IncompleteReadError as exc:
+        raise RuntimeError("Check the default microphone in KDE Audio settings.") from exc
+    finally:
+        if proc.returncode is None:
+            try:
+                proc.terminate()
+            except ProcessLookupError:
+                pass
+        await proc.wait()
+
+
 async def mic_chunks(rate: int = 16000, chunk_ms: int = CHUNK_MS) -> AsyncIterator[tuple[bytes, int]]:
     """Live microphone via sounddevice (pip install 'freefall[voice]')."""
+    blocksize = rate * chunk_ms // 1000
+    if blocksize <= 0 or rate <= 0:
+        raise ValueError("invalid microphone rate or chunk duration")
     try:
         import sounddevice as sd
-    except ImportError as exc:  # pragma: no cover - optional
+    except (ImportError, OSError) as exc:
+        if sys.platform == "linux":
+            if shutil.which("parec"):
+                from contextlib import aclosing
+
+                async with aclosing(_pulse_chunks(rate, blocksize)) as chunks:
+                    async for chunk in chunks:
+                        yield chunk
+                return
+            raise RuntimeError("Install the voice extra and libportaudio2 or pulseaudio-utils.") from exc
         raise RuntimeError("live mic needs the voice extra: pip install 'freefall[voice]'") from exc
     loop = asyncio.get_running_loop()
     q: asyncio.Queue[bytes] = asyncio.Queue()
@@ -77,7 +112,6 @@ async def mic_chunks(rate: int = 16000, chunk_ms: int = CHUNK_MS) -> AsyncIterat
     def cb(indata, frames, t, status):  # pragma: no cover - needs hardware
         loop.call_soon_threadsafe(q.put_nowait, bytes(indata))
 
-    blocksize = rate * chunk_ms // 1000
     with sd.RawInputStream(samplerate=rate, channels=1, dtype="int16", blocksize=blocksize, callback=cb):
         while True:
             yield await q.get(), rate
