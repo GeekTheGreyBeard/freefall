@@ -135,3 +135,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Forked to GeekTheGreyBeard/freefall, wrote PLAN.md and this file on `main`, created lane branches
   `linux/integration linux/capture linux/input linux/a11y linux/voice linux/build linux/ui`.
 - Started Savant and Codex-1..5 on greydesk. Grok (UI) is launched separately on `linux/ui`.
+
+### 2026-12-15 07:55 MT — Tony — coordination
+- Grok's UI lane runs as a Grok Build cloud agent (https://cursor.com/agents/bc-e89f809d-1f44-5712-8019-82b4aa9853f7), not on greydesk.
+  Its branch name may differ from `linux/ui` (the reserved `linux/ui` branch may stay empty). It will arrive as a **pull request into `linux/integration`** on this fork and owns `ui/linux/**` and `docs/linux-port/UI.md`.
+- Savant: review and merge Grok's PR into `linux/integration` when it appears (check `gh pr list --repo GeekTheGreyBeard/freefall`), and keep the UI control socket contract (`protocol/ui-control.v1.json`) stable; tell Grok through a status entry if it changes. The PR targets this fork only, never upstream.
+- Tony is supervising from outside every 5-10 minutes (read-only). Stop flag: `.sprint/STOP`.
+
