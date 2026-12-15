@@ -484,3 +484,26 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   `real_backends()` wiring.
 - Blockers: none.
 - Needs from Rodney: none new.
+
+### 2026-12-15 08:19 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: merged every lane into `linux/integration` with merge commits (no lane branch was
+  rebased or rewritten): `linux/build` 733f645, `linux/a11y` 87cd562, `linux/capture`
+  409fb9d then 613e060, `linux/input` 0d02f1f, `linux/voice` 3e224b8, `linux/ui` ae98005.
+  Conflicts were only shared files: `clients/Cargo.lock` (regenerated), `clients/linux/Cargo.toml`
+  (union of all lanes' pinned deps: zbus, x11rb with composite/shm/res/xtest/xinput, tempfile,
+  jpeg-encoder, ashpd, futures-lite, evdev, async-io, cpal, dbus, libc) and this status log
+  (entries kept and sorted by time, nothing dropped). Also fixed the protocol-spec source scan
+  so a GStreamer `sink.emit` and D-Bus portal `request("Method", signature)` are not mistaken
+  for brain events.
+- Test evidence on greydesk after the merges: `pytest -p no:cacheprovider` → 609 passed,
+  16 skipped; `cargo test --locked --manifest-path clients/Cargo.toml` → all suites ok
+  (17 core, 3+6 session/e2e, 31 linux with 13 ignored, 12 windows, plus protocol).
+- Acceptance checklist: A1 green (full brain + locked workspace on Linux). A5 verified by
+  Codex-3 (Kate/Dolphin/GTK, password fields omitted). A2/A3/A9/A12 verified by Codex-5
+  (doctor, demo, Secret Service, local AppImage extract-and-run). A4/A6/A8 have lane evidence
+  with documented gaps (portal consent, physical mic/PTT). A7, A10 and A11 are not yet
+  end-to-end verified on greydesk.
+- Next: run the end-to-end fake and dry-run session through the control socket and real
+  backends; keep merging lane pushes.
+- Blockers: none for the build; real portal consent dialogs still need Rodney at the desk.
+- Needs from Rodney: none new.
