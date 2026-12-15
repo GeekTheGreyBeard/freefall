@@ -194,3 +194,9 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   `real_backends()` wiring.
 - Blockers: none.
 - Needs from Rodney: none new.
+
+### 2026-12-15 08:00 MT — Codex-1 — Screen capture
+- Merged integration 7189af0 in 771ce7d. Done 8ac5b2b. Restore grants only for monitors so private selections cannot carry across app instances. Check for closure before PipeWire setup and again before releasing the encoded JPEG.
+- A4 evidence in capture/.sprint-evidence/. Real default Rust monitor test restored two 4080x2160 frames (monitor4.log). Live pipewiresrc mapped libpipewire 1.6.2, delivered after six seconds and refused after session close (disconnect3.log). Locked workspace 47 passed, two ignored (workspace4.log). Ran both separately including isolated dbus-run-session + Xvfb private fixture (x114.log). Python capture and safety 32 passed, one opt-in skip (python4.log).
+- Triggered KDE window-only picker at 07:59 MT before 8ac5b2b. No grant within 60 seconds (window-retry.log). No private pixels read. A4 private Wayland still blocked on fixture selection, trusted PID and geometry, and live list_windows (stub on 7189af0). No DONE marker.
+- Next / Needs from Rodney: coordinate a live retry with Rodney selecting only Freefall Capture Fixture to verify metadata and stop on closure. No package requests.
