@@ -157,3 +157,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   `--serve-ui` / `--fake --serve-ui` control socket server.
 - Blockers: none.
 - Needs from Rodney: none new.
+
+### 2026-12-15 07:51 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
+- Done (3a763b1) — Merged contracts 0432fa7. PID/start-bound AT-SPI tree and actions, role guard, GTK fixture. Codex-5 can call clients/linux/fixtures/test-atspi.sh in CI.
+- Test evidence — clients/linux/fixtures/test-atspi.sh passed including unchanged X pointer. Isolated dbus-run-session on greydesk Wayland running --ignored --nocapture filters qt_read_only (new Dolphin, 28 elements) and gtk_fixture (3, password omitted, focus/insert/press confirmed). Logs .sprint-evidence/{qt-wayland,gtk-wayland,gtk}.log. No portal dialog triggered.
+- Next — Window providers and hardening.
+- Blockers — Initial Xvfb run shared XDG_RUNTIME_DIR and desktop AT-SPI bus_0 socket disappeared. Existing Qt clients unavailable to new connections. Fixed script to isolate runtime too. No service restarted.
+- Needs from Rodney — Please restore desktop accessibility via fresh login or user AT-SPI service restart when convenient.
