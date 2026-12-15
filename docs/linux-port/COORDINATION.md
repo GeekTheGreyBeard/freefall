@@ -146,3 +146,19 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Done in b6ed0a2. Added pinned Linux-only cpal and dbus in shared clients/linux/Cargo.toml and updated clients/Cargo.lock. Microphone owner closes on release/drop and expires at 120 s.
 - Evidence in .sprint-evidence/mic.log. cargo build --locked --manifest-path clients/Cargo.toml -p freefall-linux passed, then bash .sprint-evidence/run --include-ignored --nocapture ran standalone mic.rs tests (2 passed, real PipeWire default 8847 samples in 600 ms, discarded).
 - Next is the GlobalShortcuts dialog test. Blocked on Savant's trait for final integration. Needs from Rodney unchanged.
+/^>>>>>>> origin/linux/integration$/d
+### 2026-12-15 07:50 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: first-hour contracts on `linux/integration`: `clients/linux/src/control.rs` defines
+  `Interrupt` (start / stop_requested / user_activity / stop) and `Voice` (start / poll_ptt /
+  read_audio / speak / stop) with `FakeInterrupt` and `FakeVoice`; module stubs with the agreed
+  constructor signatures: `capture/mod.rs`, `input/mod.rs`, `atspi_dbus.rs`, `voice/mod.rs`
+  (each returns `Err("... not built yet")`, `list_windows()` returns empty); `docs/linux-port/CONTRACTS.md`;
+  `protocol/ui-control.v1.json` (JSON Schema 2020-12 for the UI control socket).
+- Test evidence: `cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux` →
+  5 passed (control fakes, display, atspi role mapping, proc); `python3 -c "json.load(...)"` on the
+  ui-control schema → ok.
+- Next: `src/freefall/platform.py` and moving the Python `sys.platform` branches onto it; then the
+  `--serve-ui` / `--fake --serve-ui` control socket server.
+- Blockers: none.
+- Needs from Rodney: none new.
+>>>>>>> origin/linux/integration
