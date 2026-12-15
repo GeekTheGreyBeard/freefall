@@ -39,13 +39,14 @@ def codex(tmp_path, monkeypatch):
     wrapper loads, not in environment variables."""
     exe = tmp_path / "bin" / "codex"
     exe.parent.mkdir()
+    exe.parent.chmod(0o755)  # umask 002 would make it group-writable and untrusted
     settings = tmp_path / "stub-settings.json"
     log = tmp_path / "codex.jsonl"
     exe.write_text(
         f"#!{sys.executable}\nimport json, os, runpy\n"
         f"os.environ.update(json.load(open({str(settings)!r}, encoding='utf-8')))\n"
         f"runpy.run_path({str(STUB)!r}, run_name='__main__')\n", encoding="utf-8")
-    exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
+    exe.chmod(0o755)  # umask 002 leaves it group-writable otherwise
 
     def mode(value):
         settings.write_text(json.dumps({"CODEX_STUB_LOG": str(log), "CODEX_STUB_MODE": value}), encoding="utf-8")
@@ -79,6 +80,7 @@ def collect(provider, messages=MSGS, images=(FRAME,)):
 # ------------------------------------------------------------------ finding and sign-in
 def make_exe(path: Path, mode=0o755) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.chmod(0o755)  # umask 002 would make it group-writable and untrusted
     path.write_text("#!/bin/sh\n", encoding="utf-8")
     path.chmod(mode)
     return path
@@ -170,6 +172,7 @@ def test_codex_others_can_replace_is_refused(tmp_path, what):
         target.parent.chmod(0o777)
         exe = tmp_path / "c/codex"
         exe.parent.mkdir()
+        exe.parent.chmod(0o755)  # umask 002 would make it group-writable and untrusted
         exe.symlink_to(target)
     try:
         assert chatgpt.trusted_executable(exe) is None
@@ -181,6 +184,7 @@ def test_codex_others_can_replace_is_refused(tmp_path, what):
     good = make_exe(tmp_path / "d/codex")
     link = tmp_path / "e/codex"
     link.parent.mkdir()
+    link.parent.chmod(0o755)
     link.symlink_to(good)
     assert chatgpt.trusted_executable(link) == str(link)  # the path found is kept, not its target
 
