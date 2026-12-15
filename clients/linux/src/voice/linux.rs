@@ -1,4 +1,5 @@
 use super::{
+    evdev::Evdev,
     mic::{Reader, Recording},
     portal::{Event, Portal},
 };
@@ -11,7 +12,7 @@ use std::sync::{
 };
 use std::thread::{self, JoinHandle};
 
-/// One daemon, one portal. Each interrupt consumer observes a stop once.
+/// One daemon, one shortcut source. Each interrupt consumer observes a stop once.
 /// Wrap input::new_interrupt() so activity detection stays with the input lane.
 static STOP: AtomicU64 = AtomicU64::new(0);
 
@@ -71,28 +72,38 @@ struct Watch {
     updates: mpsc::Receiver<Update>,
 }
 
+enum Source {
+    Portal(Portal),
+    Evdev(Evdev),
+}
+
 fn watch(
-    portal: Portal,
+    mut source: Source,
     events: mpsc::Receiver<Event>,
     updates: mpsc::SyncSender<Update>,
     shutdown: mpsc::Receiver<()>,
 ) {
     // Opening an ALSA device can stall. Keep dispatching stop signals even if
-    // the device is slow. Dropping the private bus closes all event senders.
+    // the device is slow. Dropping the source closes all event senders.
     thread::scope(|scope| {
         let capture = scope.spawn(move || capture_events(events, updates));
         while !capture.is_finished()
             && matches!(shutdown.try_recv(), Err(mpsc::TryRecvError::Empty))
         {
-            if portal.process().is_err() {
+            let result = match &mut source {
+                Source::Portal(portal) => portal.process(),
+                Source::Evdev(evdev) => evdev.process(),
+            };
+            if let Err(error) = result {
+                eprintln!("{error}");
                 break;
             }
         }
-        drop(portal);
+        drop(source);
     });
 }
 
-pub(super) fn portal_stop() {
+pub(super) fn shortcut_stop() {
     STOP.fetch_add(1, Ordering::Release);
 }
 
@@ -127,31 +138,50 @@ fn capture_events(events: mpsc::Receiver<Event>, updates: mpsc::SyncSender<Updat
 
 #[derive(Default)]
 struct LinuxVoice {
+    evdev: bool,
     watch: Option<Watch>,
     reader: Option<Result<Reader, String>>,
 }
 
 pub fn new_voice() -> Result<Box<dyn Voice>, String> {
-    Ok(Box::new(LinuxVoice::default()))
+    let evdev = match std::env::var("FREEFALL_PTT_BACKEND").as_deref() {
+        Ok("evdev") => true,
+        Ok("portal") | Err(std::env::VarError::NotPresent) => false,
+        _ => return Err("Set FREEFALL_PTT_BACKEND to portal or evdev.".into()),
+    };
+    Ok(Box::new(LinuxVoice {
+        evdev,
+        watch: None,
+        reader: None,
+    }))
 }
 
 impl Voice for LinuxVoice {
     fn name(&self) -> &'static str {
-        "global-shortcuts+pipewire"
+        if self.evdev {
+            "evdev+pipewire"
+        } else {
+            "global-shortcuts+pipewire"
+        }
     }
 
     fn start(&mut self) -> Result<(), String> {
         if self.watch.is_some() {
             return Ok(());
         }
-        let portal = Portal::open()?;
         let (send, events) = mpsc::channel();
-        portal.bind(send)?;
+        let source = if self.evdev {
+            Source::Evdev(Evdev::open(send)?)
+        } else {
+            let portal = Portal::open()?;
+            portal.bind(send)?;
+            Source::Portal(portal)
+        };
         let (shutdown, quit) = mpsc::channel();
         let (tx, updates) = mpsc::sync_channel(8);
         let worker = thread::Builder::new()
             .name("freefall-shortcuts".into())
-            .spawn(move || watch(portal, events, tx, quit))
+            .spawn(move || watch(source, events, tx, quit))
             .map_err(|_| "Cannot start the shortcut listener.")?;
         self.watch = Some(Watch {
             shutdown,
@@ -254,10 +284,55 @@ mod tests {
         combined.start().unwrap();
         assert!(combined.user_activity());
         assert!(!combined.user_activity());
-        portal_stop();
+        shortcut_stop();
         assert!(combined.stop_requested());
         assert!(!combined.stop_requested());
         combined.stop();
+    }
+
+    // Unlike kde_bind, keep processing after registration and after each release.
+    // Only counts samples. No file output, playback or network transcription.
+    #[test]
+    #[ignore = "five-minute shortcut listener, opens microphone while held"]
+    fn live_ptt_listener() -> Result<(), String> {
+        use std::time::{Duration, Instant};
+        let mut voice = new_voice()?;
+        let mut interrupt = with_portal_stop(Box::new(FakeInterrupt::new()));
+        interrupt.start()?;
+        voice.start()?;
+        let start = Instant::now();
+        eprintln!("Ready pid={} backend={}", std::process::id(), voice.name());
+        let mut samples = 0;
+        let mut completed = 0;
+        let mut heartbeat = 30;
+        while start.elapsed() < Duration::from_secs(300) {
+            if start.elapsed().as_secs() >= heartbeat {
+                eprintln!("Listening for {heartbeat}s, completed holds={completed}");
+                heartbeat += 30;
+            }
+            let edge = voice.poll_ptt();
+            if interrupt.stop_requested() {
+                samples = 0;
+                eprintln!("Double Esc cancelled capture");
+            }
+            if edge == Some(Ptt::Down) {
+                samples = 0;
+                eprintln!("PTT down at {:?}", start.elapsed());
+            }
+            samples += voice.read_audio()?.len();
+            if edge == Some(Ptt::Up) {
+                eprintln!("PTT up at {:?}, {samples} samples", start.elapsed());
+                completed += usize::from(samples > 0);
+                samples = 0;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        voice.stop();
+        interrupt.stop();
+        if completed == 0 {
+            return Err("No complete hold with audio in five minutes.".into());
+        }
+        Ok(())
     }
 
     #[test]
@@ -272,6 +347,7 @@ mod tests {
         let (_, updates) = mpsc::sync_channel(1);
         let worker = thread::spawn(|| {});
         let mut voice = LinuxVoice {
+            evdev: false,
             watch: Some(Watch {
                 shutdown,
                 updates,

@@ -21,3 +21,4 @@ freefall-client-core.workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
 cpal = "=0.15.3"
 dbus = "=0.9.12"
+libc = "=0.2.191"

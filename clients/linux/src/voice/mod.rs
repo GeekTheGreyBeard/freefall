@@ -1,6 +1,10 @@
+//! Set FREEFALL_PTT_BACKEND=evdev to explicitly use read-only keyboard events
+//! instead of the portal. Never bypass a denied portal request automatically.
 //! Global shortcut PTT. Capture only while the user is holding the talk key.
 //! Drain read_audio once more on Up before submitting the utterance.
 
+#[cfg(target_os = "linux")]
+mod evdev;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
