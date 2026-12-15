@@ -14,8 +14,11 @@
 //!   ([`atspi`]). Background mode acts through AT-SPI actions (Action,
 //!   EditableText, Component.GrabFocus), never the pointer.
 //!
-//! The real backends are not built yet: [`real_backends`] says so, and the
-//! binary runs with `--fake` until they are.
+//! Each lane exposes one constructor ([`capture::new_capture`],
+//! [`atspi_dbus::new_accessibility`], [`input::new_input`]); [`real_backends`]
+//! asks for each seam and reports every missing one in plain words. Until a
+//! lane lands, its stub returns an error and `--fake` still runs the whole
+//! client with the core's fake backends.
 
 pub mod atspi;
 pub mod atspi_dbus;
@@ -27,11 +30,44 @@ pub mod proc;
 pub mod voice;
 
 use freefall_client_core::backend::Backends;
+use freefall_client_core::protocol::Mode;
 
 pub const CLIENT_NAME: &str = "freefall-linux/0.1";
 
-/// The Linux backends. Not built yet: the Linux client's first task.
+/// The Linux backends, one seam at a time. Each lane's constructor either
+/// returns its backend or a plain-word reason; all reasons are reported
+/// together so the user sees everything that is missing at once.
 pub fn real_backends() -> Result<Backends, String> {
     let server = display::detect(&|k| std::env::var(k).ok());
-    Err(format!("the real Linux backends are not built yet ({server:?} session); run with --fake"))
+    if server == display::DisplayServer::None {
+        return Err("No graphical session found: log in to a KDE, GNOME or X11 desktop (WAYLAND_DISPLAY or DISPLAY).".into());
+    }
+    let mut problems = Vec::new();
+    let capture = match capture::new_capture(server) {
+        Ok(c) => Some(c),
+        Err(e) => {
+            problems.push(format!("Screen capture: {e}"));
+            None
+        }
+    };
+    let ax = match atspi_dbus::new_accessibility() {
+        Ok(a) => Some(a),
+        Err(e) => {
+            problems.push(format!("Accessibility: {e}"));
+            None
+        }
+    };
+    let input = match input::new_input(server, Mode::DryRun) {
+        Ok(i) => Some(i),
+        Err(e) => {
+            problems.push(format!("Input: {e}"));
+            None
+        }
+    };
+    match (capture, ax, input) {
+        (Some(capture), Some(ax), Some(input)) => {
+            Ok(Backends { capture, ax, input, probe: Box::new(proc::ProcProbe) })
+        }
+        _ => Err(problems.join("\n")),
+    }
 }

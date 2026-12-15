@@ -6,6 +6,8 @@
 //! client without UI, Esc twice stops everything.
 
 use std::collections::VecDeque;
+use std::fmt;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -20,6 +22,18 @@ use crate::protocol::*;
 use crate::safety::{self, ConfirmPolicy, Decision, InputArbiter, UserEvent};
 use crate::transport::{Incoming, Transport};
 
+/// Asked when the brain wants a risky command confirmed. The UI's answer:
+/// true runs it, false (or a timeout) denies it. Blocks the session while
+/// the user decides, so a hook must always return within its own deadline.
+#[derive(Clone)]
+pub struct ConfirmHook(pub Arc<dyn Fn(&ConfirmRequest) -> bool + Send + Sync>);
+
+impl fmt::Debug for ConfirmHook {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ConfirmHook(..)")
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct ClientConfig {
     /// `client` in session.create, e.g. "freefall-windows/0.1".
@@ -28,6 +42,9 @@ pub struct ClientConfig {
     pub scope: CaptureScope,
     pub drive_consent: bool,
     pub confirm: ConfirmPolicy,
+    /// Interactive confirmation (the UI control socket). Overrides `confirm`
+    /// when set; without it a headless client denies every confirmation.
+    pub confirm_hook: Option<ConfirmHook>,
 }
 
 impl ClientConfig {
@@ -38,6 +55,7 @@ impl ClientConfig {
             scope: CaptureScope::FullScreen { display: 1 },
             drive_consent: false,
             confirm: ConfirmPolicy::Deny,
+            confirm_hook: None,
         }
     }
 }
@@ -255,7 +273,11 @@ impl<T: Transport> Client<T> {
                 self.send(ev::COMMAND_RESULTS, &CommandResults { results })?;
             }
             BrainEvent::ConfirmRequest(r) => {
-                let approved = self.cfg.confirm == ConfirmPolicy::Approve && !self.stopped;
+                let approved = if let Some(hook) = &self.cfg.confirm_hook {
+                    !self.stopped && hook.0(r)
+                } else {
+                    self.cfg.confirm == ConfirmPolicy::Approve && !self.stopped
+                };
                 self.log.push(format!("confirm {:?}: {}", approved, r.summary));
                 self.send(ev::CONFIRM_REPLY, &ConfirmReply { confirm_id: r.confirm_id.clone(), approved })?;
             }
@@ -274,7 +296,7 @@ impl<T: Transport> Client<T> {
                 };
                 self.send(ev::AX_RESULT, &AxResult { query_id: q.query_id.clone(), app, elements, frame })?;
             }
-            BrainEvent::TaskUpdated(_) | BrainEvent::Other(_) => {}
+            BrainEvent::TaskUpdated(_) | BrainEvent::Ink(_) | BrainEvent::Other(_) => {}
         }
         Ok(())
     }
@@ -358,6 +380,29 @@ impl<T: Transport> Client<T> {
         }
         let via = self.b.ax.act(target, &current, &action)?;
         Ok(json!({ "via": via, "element": read_back }))
+    }
+
+    /// Ask the brain to activate, dismiss or finish a task (the UI's task
+    /// list). `task_id` is the brain's own id, passed through unchanged.
+    pub fn task_action(&mut self, action: &str, task_id: &serde_json::Value) -> Result<(), String> {
+        let kind = match action {
+            "activate" => ev::TASK_ACTIVATE,
+            "dismiss" => ev::TASK_DISMISS,
+            "finish" => ev::TASK_FINISH,
+            other => return Err(format!("unknown task action {other}")),
+        };
+        self.send(kind, &json!({ "task_id": task_id }))
+    }
+
+    /// Stop the session for good (the UI's Stop: the same effect as Esc
+    /// twice): refuse further commands and NACK what is in flight.
+    pub fn stop(&mut self) -> Result<(), String> {
+        if self.stopped {
+            return Ok(());
+        }
+        self.stopped = true;
+        let nack = InputNack { scope: NackScope::Escape, cmd_ids: self.in_flight.clone(), released: Vec::new() };
+        self.send(ev::INPUT_NACK, &nack)
     }
 
     /// Feed one user input event from the OS monitor. Esc twice stops the
