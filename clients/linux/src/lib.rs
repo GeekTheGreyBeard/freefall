@@ -18,8 +18,13 @@
 //! binary runs with `--fake` until they are.
 
 pub mod atspi;
+pub mod atspi_dbus;
+pub mod capture;
+pub mod control;
 pub mod display;
+pub mod input;
 pub mod proc;
+pub mod voice;
 
 use freefall_client_core::backend::Backends;
 
