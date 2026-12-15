@@ -174,3 +174,23 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - A4 evidence in capture/.sprint-evidence/ locally. rust-pw2.log shows two 4080x2160 JPEGs from the default Rust client capture test using the saved grant. disconnect2.log shows mapped libpipewire-0.3.so.0.1602.0, another frame after six seconds and refusal after portal closure. No new picker triggered. workspace-pw2.log 47 passed, no-default-pw.log 6 passed, x11-pw.log isolated Xvfb fixture passed. python-pw2.log 28 passed, live picker skipped. GTK fixture startup under isolated Xvfb passed (gtk-fixture.log).
 - Next run FREEFALL_TEST_WINDOW_PICKER=1 .venv/bin/python -m pytest -s tests/test_linux_capture_window.py with Rodney present. Blockers: A4 private Wayland still pending verified PID, geometry and close behavior. Fetched integration a7a8df0 still returns an empty list_windows. No DONE marker.
 - Needs from Rodney: select Freefall Capture Fixture during a coordinated KDE picker run. No new packages.
+
+### 2026-12-15 08:20 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: `src/freefall/platform.py` (PLATFORM, primary_modifier, unit, os_label, desktop_label) and
+  every `sys.platform` branch in my lane moved onto it: `brain/prompt.py` (new Linux planner prompt),
+  `live/agent.py`, `providers/gemini_computer_use.py`, `safety/gate.py` (Linux deny text for
+  shutdown/disk commands, confirm combos for ctrl+alt+del, super+L, ctrl+alt+F1..F12,
+  ctrl+alt+backspace, shift+delete, Linux safe combos), `server/__init__.py`, `mcp/__init__.py`,
+  `instant.py` (zoom shortcut) and the non-doctor branches of `cli.py` (display unit, AX chain,
+  `--no-tap`, bench live, `ss -ltnp` port hint). `types.py` had no platform branch. Doctor
+  functions are left to Codex-5.
+- Also: existing cross-platform tests updated to the new Linux semantics (`test_gemini_providers`,
+  `test_protocol_spec`, `test_server`, `test_safety_tasks_capture`, `test_instant`,
+  `test_coordinates`, `test_windows_policy`) and the ChatGPT test fixture made umask-002 safe
+  (group-writable temp dirs were untrusted on this machine). New `tests/test_platform.py`.
+- Test evidence: `.venv` (uv, Python 3.12.13) + `pytest -p no:cacheprovider` on greydesk:
+  **566 passed, 13 skipped**; `cargo test --locked --manifest-path clients/Cargo.toml`: all suites ok.
+- Next: `--serve-ui` / `--fake --serve-ui` control socket per `protocol/ui-control.v1.json`, then
+  `real_backends()` wiring.
+- Blockers: none.
+- Needs from Rodney: none new.

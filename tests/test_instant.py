@@ -16,6 +16,7 @@ from websockets.asyncio.client import unix_connect
 from websockets.asyncio.server import unix_serve
 
 from freefall import instant
+from freefall.platform import primary_modifier
 from freefall.commands import Command, Rejected, parse_line
 from freefall.config import Config
 from freefall.safety.gate import SafetyGate
@@ -35,8 +36,8 @@ from freefall.server.session import HEADER
         ("please scroll down.", "scroll", dict(dy=360)),
         ("next tab", "press", dict(keys=("control", "tab"))),
         ("go to the previous tab", "press", dict(keys=("control", "shift", "tab"))),
-        ("zoom in", "press", dict(keys=("cmd", "="))),
-        ("zoom out", "press", dict(keys=("cmd", "-"))),
+        ("zoom in", "press", dict(keys=(primary_modifier(), "="))),
+        ("zoom out", "press", dict(keys=(primary_modifier(), "-"))),
         ("press cmd+t", "press", dict(keys=("cmd", "t"))),
         ("press command shift t", "press", dict(keys=("cmd", "shift", "t"))),
         ("press return", "press", dict(keys=("return",))),
@@ -102,7 +103,7 @@ def test_plan_lines_parse_and_pass_through_the_gate():
     for text in ["scroll down", "next tab", "zoom in", "press cmd+t", "type hi", "open Safari"]:
         lines += instant.plan(instant.match(text), 640, 400)
     assert lines == [
-        "scroll 320 200 0 360", "press control+tab", "press cmd+=", "press cmd+t", 'type "hi"', 'open "Safari"',
+        "scroll 320 200 0 360", "press control+tab", f"press {primary_modifier()}+=", "press cmd+t", 'type "hi"', 'open "Safari"',
     ]
     for line in lines:
         assert isinstance(parse_line(line, width=640, height=400), Command)

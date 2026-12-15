@@ -20,13 +20,14 @@ from pathlib import Path
 from websockets.asyncio.server import serve as listen
 from websockets.exceptions import ConnectionClosed, InvalidMessage, InvalidUpgrade
 
+from ..platform import PLATFORM
 from .dispatch import DryRunOnly
 from .session import Session
 
 
 def socket_path(port):
     directory = Path.home() / ".freefall"
-    if sys.platform == "win32":
+    if PLATFORM == "windows":
         directory.mkdir(parents=True, exist_ok=True)
         return directory / f"control-{port}.json"
     directory.mkdir(mode=0o700, exist_ok=True)
@@ -181,7 +182,7 @@ async def serve(host, port, cfg):
     hub = Hub(cfg)
     path = socket_path(port)
     async with listen(hub.websocket, host, port, max_size=8 << 20, origins=[None], logger=ws_logger()):
-        if sys.platform == "win32":
+        if PLATFORM == "windows":
             control = await _start_windows_control(hub, path)
         else:
             control = await asyncio.start_unix_server(hub.control, path)
