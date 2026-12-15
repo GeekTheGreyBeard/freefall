@@ -185,3 +185,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next — Final test pass and check integration.
 - Blockers — Normal FUSE mount denied (launch.log), extraction works. Tray not present yet. No flatpak-builder for sandbox testing.
 - Needs from Rodney — Optional flatpak-builder for local Flatpak verification.
+
+### 2026-12-15 07:54 MT — Codex-5 — Build, doctor, CI, secrets, packaging
+- Done f51ac7d — Final lane handoff against integration a7a8df0. Piper detection aligned with voice lane, espeak-ng now detected. A1/A2/A3/A9 passed, A12 launched using extract-and-run.
+- Test evidence — Under .sprint-evidence/ — make test-brain 569 passed 13 skipped (retest.log), make test-clients 46 passed (final-test-clients.log), make test-linux 8 Python and 5 Rust passed (final-test-linux.log), make demo passed (final-demo.log), make doctor (final-doctor.log). Rebuilt local AppImage (repack.log, repack.sha256), APPIMAGE_EXTRACT_AND_RUN=1 with --demo passed (repack-demo.log) and doctor --json validated 25 checks (repack.json). No portal prompts, live input or release.
+- Next — Savant to wire secrets and shared platform switch when available. Rebuild with Grok’s tray after UI merge.
+- Blockers — Desktop AT-SPI socket unavailable on final probe. FUSE mount denied. Tray absent from integration. Hosted CI, Flatpak build and native macOS/Windows unverified.
+- Needs from Rodney — None for tested path. Optional flatpak-builder for sandbox testing.
