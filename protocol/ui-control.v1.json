@@ -1,0 +1,416 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:freefall:ui-control:v1",
+  "title": "Freefall UI control protocol v1",
+  "description": "The only channel between the Linux UI (freefall-tray) and the Rust client daemon (freefall-linux). Newline-delimited JSON over a Unix socket: one object per line. Requests carry an id and get exactly one response with the same id; events are pushed after subscribe. Additive changes only within v1: the UI ignores unknown events, and unknown methods answer unknown_method.",
+  "x-version": 1,
+  "x-transport": {
+    "kind": "unix-socket",
+    "path": "$XDG_RUNTIME_DIR/freefall/control.sock",
+    "mode": "0600",
+    "encoding": "utf-8",
+    "framing": "newline-delimited JSON, one object per line",
+    "max_line_bytes": 1048576,
+    "max_clients": 8
+  },
+  "x-error-codes": [
+    "bad_request",
+    "unknown_method",
+    "not_ready",
+    "permission_denied",
+    "session_running",
+    "no_session",
+    "unknown_id",
+    "unsupported",
+    "internal"
+  ],
+  "oneOf": [
+    { "$ref": "#/$defs/Request" },
+    { "$ref": "#/$defs/Response" },
+    { "$ref": "#/$defs/Event" }
+  ],
+  "$defs": {
+    "Id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "Empty": { "type": "object", "additionalProperties": false },
+    "Request": {
+      "type": "object",
+      "description": "UI to daemon.",
+      "required": ["id", "method"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "method": {
+          "enum": [
+            "hello",
+            "subscribe",
+            "status",
+            "doctor",
+            "permissions.request",
+            "session.start",
+            "session.stop",
+            "ptt.down",
+            "ptt.up",
+            "live.start",
+            "live.stop",
+            "confirm.reply",
+            "task.action",
+            "settings.get",
+            "settings.set",
+            "secrets.set",
+            "secrets.has",
+            "apps.list"
+          ]
+        },
+        "params": { "type": "object" }
+      },
+      "allOf": [
+        { "if": { "properties": { "method": { "const": "hello" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/HelloParams" } } } },
+        { "if": { "properties": { "method": { "const": "subscribe" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/SubscribeParams" } } } },
+        { "if": { "properties": { "method": { "enum": ["status", "doctor", "session.stop", "ptt.down", "ptt.up", "live.start", "live.stop", "apps.list"] } } }, "then": { "properties": { "params": { "$ref": "#/$defs/Empty" } } } },
+        { "if": { "properties": { "method": { "const": "permissions.request" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/PermissionsRequestParams" } } } },
+        { "if": { "properties": { "method": { "const": "session.start" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/SessionStartParams" } } } },
+        { "if": { "properties": { "method": { "const": "confirm.reply" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/ConfirmReplyParams" } } } },
+        { "if": { "properties": { "method": { "const": "task.action" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/TaskActionParams" } } } },
+        { "if": { "properties": { "method": { "const": "settings.get" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/SettingsGetParams" } } } },
+        { "if": { "properties": { "method": { "const": "settings.set" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/SettingsSetParams" } } } },
+        { "if": { "properties": { "method": { "const": "secrets.set" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/SecretsSetParams" } } } },
+        { "if": { "properties": { "method": { "const": "secrets.has" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/SecretsHasParams" } } } }
+      ]
+    },
+    "Response": {
+      "type": "object",
+      "description": "Daemon to UI, one per request, same id.",
+      "required": ["id", "ok"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "ok": { "type": "boolean" },
+        "result": { "type": "object" },
+        "error": { "$ref": "#/$defs/Error" }
+      },
+      "oneOf": [
+        { "properties": { "ok": { "const": true } }, "required": ["result"], "not": { "required": ["error"] } },
+        { "properties": { "ok": { "const": false } }, "required": ["error"], "not": { "required": ["result"] } }
+      ],
+      "allOf": [
+        {
+          "if": { "properties": { "ok": { "const": true } } },
+          "then": {
+            "properties": {
+              "result": {
+                "oneOf": [
+                  { "$ref": "#/$defs/HelloResult" },
+                  { "$ref": "#/$defs/EmptyResult" },
+                  { "$ref": "#/$defs/StatusResult" },
+                  { "$ref": "#/$defs/DoctorResult" },
+                  { "$ref": "#/$defs/PermissionResult" },
+                  { "$ref": "#/$defs/SessionStartResult" },
+                  { "$ref": "#/$defs/SettingsResult" },
+                  { "$ref": "#/$defs/PresentResult" },
+                  { "$ref": "#/$defs/AppsResult" }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "enum": ["bad_request", "unknown_method", "not_ready", "permission_denied", "session_running", "no_session", "unknown_id", "unsupported", "internal"] },
+        "message": { "type": "string", "minLength": 1, "maxLength": 2000 }
+      }
+    },
+    "Event": {
+      "type": "object",
+      "description": "Daemon to UI, pushed after subscribe.",
+      "required": ["event", "data"],
+      "additionalProperties": false,
+      "properties": {
+        "event": { "enum": ["state", "transcript", "say", "label", "pointer.cue", "ink", "confirm.request", "task", "permission.needed", "error"] },
+        "data": { "type": "object" }
+      },
+      "allOf": [
+        { "if": { "properties": { "event": { "const": "state" } } }, "then": { "properties": { "data": { "$ref": "#/$defs/StateEvent" } } } },
+        { "if": { "properties": { "event": { "const": "transcript" } } }, "then": { "properties": { "data": { "$ref": "#/$defs/TranscriptEvent" } } } },
+        { "if": { "properties": { "event": { "const": "say" } } }, "then": { "properties": { "data": { "$ref": "#/$defs/SayEvent" } } } },
+        { "if": { "properties": { "event": { "const": "label" } } }, "then": { "properties": { "data": { "$ref": "#/$defs/LabelEvent" } } } },
+        { "if": { "properties": { "event": { "const": "pointer.cue" } } }, "then": { "properties": { "data": { "$ref": "#/$defs/PointerCueEvent" } } } },
+        { "if": { "properties": { "event": { "const": "ink" } } }, "then": { "properties": { "data": { "$ref": "#/$defs/InkEvent" } } } },
+        { "if": { "properties": { "event": { "const": "confirm.request" } } }, "then": { "properties": { "data": { "$ref": "#/$defs/ConfirmRequestEvent" } } } },
+        { "if": { "properties": { "event": { "const": "task" } } }, "then": { "properties": { "data": { "$ref": "#/$defs/TaskEvent" } } } },
+        { "if": { "properties": { "event": { "const": "permission.needed" } } }, "then": { "properties": { "data": { "$ref": "#/$defs/PermissionNeededEvent" } } } },
+        { "if": { "properties": { "event": { "const": "error" } } }, "then": { "properties": { "data": { "$ref": "#/$defs/ErrorEvent" } } } }
+      ]
+    },
+
+    "HelloParams": {
+      "type": "object",
+      "required": ["client", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "client": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 32 }
+      }
+    },
+    "SubscribeParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "events": { "type": "array", "items": { "enum": ["state", "transcript", "say", "label", "pointer.cue", "ink", "confirm.request", "task", "permission.needed", "error"] }, "uniqueItems": true }
+      }
+    },
+    "PermissionsRequestParams": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["screencast", "remote_desktop", "global_shortcuts", "accessibility", "microphone"] }
+      }
+    },
+    "SessionStartParams": {
+      "type": "object",
+      "required": ["mode"],
+      "additionalProperties": false,
+      "properties": {
+        "text": { "type": "string", "maxLength": 20000 },
+        "mode": { "enum": ["dry-run", "background", "drive"] },
+        "private_app": { "type": "string", "minLength": 1, "maxLength": 256 }
+      }
+    },
+    "ConfirmReplyParams": {
+      "type": "object",
+      "required": ["confirm_id", "approved"],
+      "additionalProperties": false,
+      "properties": {
+        "confirm_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "approved": { "type": "boolean" }
+      }
+    },
+    "TaskActionParams": {
+      "type": "object",
+      "required": ["task_id", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "task_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "action": { "enum": ["activate", "dismiss", "finish"] }
+      }
+    },
+    "SettingsGetParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "key": { "enum": ["provider", "model", "voice", "shortcut", "mode_default", "private_default"] } }
+    },
+    "SettingsSetParams": {
+      "type": "object",
+      "required": ["key", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "enum": ["provider", "model", "voice", "shortcut", "mode_default", "private_default"] },
+        "value": { "type": "string", "maxLength": 1024 }
+      }
+    },
+    "SecretsSetParams": {
+      "type": "object",
+      "required": ["name", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "maxLength": 128 },
+        "value": { "type": "string", "minLength": 1, "maxLength": 16384 }
+      }
+    },
+    "SecretsHasParams": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": { "name": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "maxLength": 128 } }
+    },
+
+    "HelloResult": {
+      "type": "object",
+      "required": ["backend_version", "session_type", "capabilities"],
+      "additionalProperties": false,
+      "properties": {
+        "backend_version": { "type": "string" },
+        "session_type": { "enum": ["wayland", "x11"] },
+        "capabilities": { "type": "array", "items": { "enum": ["capture", "input", "accessibility", "voice", "interrupt", "live", "private"] }, "uniqueItems": true }
+      }
+    },
+    "EmptyResult": { "$ref": "#/$defs/Empty" },
+    "StatusResult": {
+      "type": "object",
+      "required": ["state", "mode", "brain", "provider"],
+      "additionalProperties": false,
+      "properties": {
+        "state": { "enum": ["idle", "listening", "thinking", "acting", "paused", "stopped", "error"] },
+        "mode": { "enum": ["dry-run", "background", "drive"] },
+        "private_target": { "type": ["string", "null"] },
+        "brain": { "enum": ["up", "down"] },
+        "provider": { "type": "string" }
+      }
+    },
+    "DoctorResult": {
+      "type": "object",
+      "required": ["checks"],
+      "additionalProperties": false,
+      "properties": {
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "status"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "status": { "enum": ["ok", "warn", "fail"] },
+              "fix": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "PermissionResult": {
+      "type": "object",
+      "required": ["granted", "detail"],
+      "additionalProperties": false,
+      "properties": {
+        "granted": { "type": "boolean" },
+        "detail": { "type": "string" }
+      }
+    },
+    "SessionStartResult": {
+      "type": "object",
+      "required": ["session_id"],
+      "additionalProperties": false,
+      "properties": { "session_id": { "type": "string" } }
+    },
+    "SettingsResult": {
+      "type": "object",
+      "required": ["settings"],
+      "additionalProperties": false,
+      "properties": {
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "provider": { "type": "string" },
+            "model": { "type": "string" },
+            "voice": { "type": "string" },
+            "shortcut": { "type": "string" },
+            "mode_default": { "enum": ["dry-run", "background", "drive"] },
+            "private_default": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "PresentResult": {
+      "type": "object",
+      "required": ["present"],
+      "additionalProperties": false,
+      "properties": { "present": { "type": "boolean" } }
+    },
+    "AppsResult": {
+      "type": "object",
+      "required": ["apps"],
+      "additionalProperties": false,
+      "properties": {
+        "apps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["pid", "name"],
+            "additionalProperties": false,
+            "properties": {
+              "pid": { "type": "integer", "minimum": 1 },
+              "name": { "type": "string" },
+              "title": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+
+    "StateEvent": {
+      "type": "object",
+      "required": ["state"],
+      "additionalProperties": false,
+      "properties": {
+        "state": { "enum": ["idle", "listening", "thinking", "acting", "paused", "stopped", "error"] },
+        "detail": { "type": "string" }
+      }
+    },
+    "TranscriptEvent": {
+      "type": "object",
+      "required": ["text", "final"],
+      "additionalProperties": false,
+      "properties": { "text": { "type": "string" }, "final": { "type": "boolean" } }
+    },
+    "SayEvent": {
+      "type": "object",
+      "required": ["text"],
+      "additionalProperties": false,
+      "properties": { "text": { "type": "string" } }
+    },
+    "LabelEvent": {
+      "type": "object",
+      "required": ["text"],
+      "additionalProperties": false,
+      "properties": { "text": { "type": "string" } }
+    },
+    "PointerCueEvent": {
+      "type": "object",
+      "description": "Where the companion overlay points, in global logical pixels.",
+      "required": ["display", "x", "y", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "display": { "type": "integer", "minimum": 1 },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "label": { "type": "string" },
+        "kind": { "enum": ["point", "click", "type", "drag"] }
+      }
+    },
+    "InkEvent": {
+      "type": "object",
+      "description": "The brain's ink.draw payload, passed through unchanged.",
+      "additionalProperties": true
+    },
+    "ConfirmRequestEvent": {
+      "type": "object",
+      "required": ["confirm_id", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "confirm_id": { "type": "string" },
+        "text": { "type": "string" },
+        "risk": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "TaskEvent": {
+      "type": "object",
+      "description": "The brain's task.updated payload, passed through unchanged.",
+      "additionalProperties": true
+    },
+    "PermissionNeededEvent": {
+      "type": "object",
+      "required": ["kind", "why"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["screencast", "remote_desktop", "global_shortcuts", "accessibility", "microphone"] },
+        "why": { "type": "string" }
+      }
+    },
+    "ErrorEvent": {
+      "type": "object",
+      "required": ["code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string" }
+      }
+    }
+  }
+}
