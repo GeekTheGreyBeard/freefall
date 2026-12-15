@@ -4,6 +4,7 @@ use evdev::{
     RelativeAxisCode as Rel, UinputAbsSetup, uinput::VirtualDevice,
 };
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 pub const NAME: &str = "Freefall virtual input";
 
@@ -102,15 +103,27 @@ impl Sink for Ydotool {
                 .arg(if h { 0 } else { -n }.to_string()),
             _ => return Err("Unsupported ydotool action".into()),
         };
-        if c.stdin(Stdio::null())
+        let error = "Check that ydotool is installed and ydotoold is running";
+        let mut child = c
+            .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|s| s.success())
-        {
-            Ok(())
-        } else {
-            Err("Check that ydotool is installed and ydotoold is running".into())
+            .spawn()
+            .map_err(|_| error)?;
+        let start = Instant::now();
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) if status.success() => return Ok(()),
+                Ok(Some(_)) => return Err(error.into()),
+                Ok(None) if start.elapsed() < Duration::from_millis(100) => {
+                    std::thread::sleep(Duration::from_millis(2))
+                }
+                _ => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err("ydotool stopped responding".into());
+                }
+            }
         }
     }
 }

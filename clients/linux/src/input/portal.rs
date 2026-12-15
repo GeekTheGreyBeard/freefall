@@ -4,7 +4,36 @@ use ashpd::desktop::{
     remote_desktop::{Axis, DeviceType, KeyState, RemoteDesktop},
     screencast::{CursorMode, Screencast, SourceType},
 };
-use futures_lite::future::block_on;
+use async_io::Timer;
+use futures_lite::future::{block_on, race};
+use std::time::{Duration, Instant};
+
+async fn bounded<F: Future<Output = Result<(), ashpd::Error>>>(call: F) -> Result<(), String> {
+    race(
+        async {
+            call.await
+                .map_err(|_| "Remote desktop input failed. Check the sharing session.".to_string())
+        },
+        async {
+            Timer::after(Duration::from_millis(80)).await;
+            Err("Remote desktop stopped responding".into())
+        },
+    )
+    .await
+}
+
+async fn cancelled(stopped: impl Fn() -> bool) -> Result<Vec<Monitor>, String> {
+    let start = Instant::now();
+    loop {
+        if stopped() {
+            return Err("Stopped while requesting desktop permission".into());
+        }
+        if start.elapsed() >= Duration::from_secs(50) {
+            return Err("Remote desktop permission timed out".into());
+        }
+        Timer::after(Duration::from_millis(10)).await;
+    }
+}
 
 struct Monitor {
     node: u32,
@@ -25,13 +54,13 @@ pub struct Portal {
     monitors: Vec<Monitor>,
 }
 impl Portal {
-    pub async fn open() -> Result<Self, String> {
+    pub async fn open(stopped: impl Fn() -> bool) -> Result<Self, String> {
         let err = |_| {
             "Remote desktop unavailable or denied. Grant keyboard, pointer and screen sharing, or explicitly choose a fallback.".to_string()
         };
         let remote = RemoteDesktop::new().await.map_err(err)?;
         let session = remote.create_session().await.map_err(err)?;
-        let result: Result<Vec<Monitor>, String> = async {
+        let result = race(cancelled(stopped), async {
             let devices = DeviceType::Keyboard | DeviceType::Pointer;
             remote
                 .select_devices(&session, devices, None, PersistMode::DoNot)
@@ -80,10 +109,10 @@ impl Portal {
                 return Err("No monitor with logical coordinates was shared".into());
             }
             Ok(monitors)
-        }
+        })
         .await;
         if result.is_err() {
-            let _ = session.close().await;
+            let _ = bounded(session.close()).await;
         }
         Ok(Self {
             remote,
@@ -94,7 +123,7 @@ impl Portal {
 }
 impl Drop for Portal {
     fn drop(&mut self) {
-        let _ = block_on(self.session.close());
+        let _ = block_on(bounded(self.session.close()));
     }
 }
 impl Sink for Portal {
@@ -108,6 +137,9 @@ impl Sink for Portal {
         };
         let s = &self.session;
         let r = &self.remote;
+        fn send(call: impl Future<Output = Result<(), ashpd::Error>>) -> Result<(), String> {
+            block_on(bounded(call))
+        }
         match event {
             Action::Move(x, y) => {
                 let (id, x, y) = self
@@ -115,12 +147,12 @@ impl Sink for Portal {
                     .iter()
                     .find_map(|m| m.local(x, y))
                     .ok_or("Point outside the shared monitors")?;
-                block_on(r.notify_pointer_motion_absolute(s, id, x, y))
+                send(r.notify_pointer_motion_absolute(s, id, x, y))
             }
-            Action::Key(k, d) => block_on(r.notify_keyboard_keycode(s, k.into(), state(d))),
-            Action::Symbol(k, d) => block_on(r.notify_keyboard_keysym(s, k, state(d))),
-            Action::Button(k, d) => block_on(r.notify_pointer_button(s, k.into(), state(d))),
-            Action::Scroll(horizontal, n) => block_on(r.notify_pointer_axis_discrete(
+            Action::Key(k, d) => send(r.notify_keyboard_keycode(s, k.into(), state(d))),
+            Action::Symbol(k, d) => send(r.notify_keyboard_keysym(s, k, state(d))),
+            Action::Button(k, d) => send(r.notify_pointer_button(s, k.into(), state(d))),
+            Action::Scroll(horizontal, n) => send(r.notify_pointer_axis_discrete(
                 s,
                 if horizontal {
                     Axis::Horizontal
@@ -130,7 +162,6 @@ impl Sink for Portal {
                 n,
             )),
         }
-        .map_err(|_| "Remote desktop input failed. Check the sharing session.".into())
     }
     fn symbols(&self) -> bool {
         true
@@ -146,4 +177,12 @@ fn logical_monitor_coordinates() {
     assert_eq!(m.local(-700.5, 40.), Some((72, 99.5, 20.)));
     assert_eq!(m.local(0., 40.), None);
     assert_eq!(m.local(-1., 620.), None);
+}
+
+#[test]
+fn unresponsive_portal_is_bounded() {
+    let start = Instant::now();
+    assert!(block_on(bounded(std::future::pending())).is_err());
+    assert!(start.elapsed() < Duration::from_millis(300));
+    assert!(block_on(cancelled(|| true)).is_err());
 }

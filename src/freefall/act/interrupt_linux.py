@@ -29,7 +29,7 @@ def run_hook(monitor) -> None:
             monitor.handle("activity", None, False)
     except Exception as exc:
         monitor.error = f"Linux input monitor failed: {exc}"
-        if not stopping.is_set():
+        if monitor._ready.is_set() and not stopping.is_set():
             monitor.killswitch.trigger(monitor.error)
     finally:
         monitor._ready.set()

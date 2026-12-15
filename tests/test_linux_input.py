@@ -35,6 +35,20 @@ def test_backend_is_lazy(monkeypatch):
         backend.post(OSEvent("key_up", key="cmd"))
 
 
+def test_missing_helper_is_reported_without_killing_dry_run(monkeypatch):
+    from freefall.act import interrupt_linux
+
+    def missing(mode):
+        raise RuntimeError("missing helper")
+
+    monkeypatch.setattr(interrupt_linux, "_open", missing)
+    switch = KillSwitch()
+    monitor = UserInputMonitor(switch).start()
+    monitor.stop()
+    assert "missing helper" in monitor.error
+    assert not switch.stopped
+
+
 def test_monitor_edges(monkeypatch):
     from freefall.act import interrupt_linux
 

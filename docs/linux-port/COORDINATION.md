@@ -164,3 +164,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next: exercise portal transport and takeover in isolation. No consent dialogs triggered.
 - Blockers: live KDE fixture and physical A7 pending, global uinput cannot be confined by setting DISPLAY.
 - Needs from Rodney: supervised KDE fixture and portal consent for live A6.
+
+### 2026-12-15 07:55 MT — Codex-2 — Input injection and interrupt
+- Done: 2270d6b adds isolated portal wire tests and uinput capability probe.
+- Test evidence: /usr/bin/python3 tests/test_linux_input_portal.py passed grant and denial on a private bus (.sprint-evidence/portal.log). cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux uinput_capabilities_only -- --ignored --nocapture verified KScreen [0,0,4080,2160] and udev ID_INPUT_KEYBOARD + ID_INPUT_MOUSE without emitting events (.sprint-evidence/uinput.log).
+- Next: tighten cancellation and cleanup during slow transports.
+- Blockers: private D-Bus fixture does not test KDE delivery. No real portal dialog triggered.
+- Needs from Rodney: live A6 and A7 verification with a supervised fixture.

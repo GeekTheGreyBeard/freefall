@@ -28,3 +28,4 @@ futures-lite = "=2.6.1"
 evdev = "=0.13.2"
 x11rb = { version = "=0.13.2", features = ["xtest", "xinput"] }
 serde_json.workspace = true
+async-io = "=2.6.0"

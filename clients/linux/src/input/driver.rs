@@ -78,8 +78,23 @@ impl Drop for Device {
 #[derive(Default)]
 struct Live {
     state: monitor::State,
+    source: Option<monitor::Source>,
     device: Option<Device>,
 }
+impl Live {
+    // Drain on the posting thread too, so a rapid batch cannot outrun the poller.
+    fn poll(&mut self) {
+        if let Some(source) = &mut self.source {
+            if source
+                .drain(|esc| self.state.feed(esc, Instant::now()))
+                .is_err()
+            {
+                self.state.stopped = true;
+            }
+        }
+    }
+}
+
 pub struct Driver {
     server: DisplayServer,
     backend: &'static str,
@@ -107,8 +122,11 @@ impl Driver {
         if self.live.is_some() {
             return Ok(());
         }
-        let mut source = monitor::Source::open(self.server)?;
-        let live = Arc::new(Mutex::new(Live::default()));
+        let source = monitor::Source::open(self.server)?;
+        let live = Arc::new(Mutex::new(Live {
+            source: Some(source),
+            ..Live::default()
+        }));
         let weak = Arc::downgrade(&live);
         thread::Builder::new()
             .name("freefall-takeover".into())
@@ -116,12 +134,7 @@ impl Driver {
                 while let Some(shared) = weak.upgrade() {
                     {
                         let mut l = shared.lock().unwrap();
-                        if source
-                            .drain(|esc| l.state.feed(esc, Instant::now()))
-                            .is_err()
-                        {
-                            l.state.stopped = true;
-                        }
+                        l.poll();
                         if l.state.check().is_err() {
                             if let Some(d) = &mut l.device {
                                 d.release_all();
@@ -137,6 +150,9 @@ impl Driver {
                 }
             })
             .map_err(|_| "Cannot start input monitor")?;
+        // Keep a failed or cancelled permission request latched. Never silently
+        // reopen a session after a stop or start a second picker for a key-up.
+        self.live = Some(live.clone());
         let sink: Box<dyn Sink> = match self.backend {
             "xtest" => Box::new(x11::X11::open(false).map_err(|_| "Enable XTest for X11 input")?),
             "uinput" => Box::new(
@@ -144,19 +160,25 @@ impl Driver {
                     .map_err(|_| "Check /dev/uinput access and KScreen geometry")?,
             ),
             "ydotool" => Box::new(fallback::Ydotool),
-            _ => Box::new(futures_lite::future::block_on(portal::Portal::open())?),
+            _ => Box::new(futures_lite::future::block_on(portal::Portal::open(
+                || live.lock().unwrap().state.stopped,
+            ))?),
         };
-        live.lock().unwrap().device = Some(Device {
+        let mut current = live.lock().unwrap();
+        if current.state.stopped {
+            return Err("Stopped during input setup".into());
+        }
+        current.device = Some(Device {
             sink,
             releases: vec![],
         });
-        self.live = Some(live);
         Ok(())
     }
     fn run(&self, events: &[E]) -> Result<(), String> {
         let live = self.live.as_ref().unwrap();
         let send = |a| {
             let mut l = live.lock().unwrap();
+            l.poll();
             l.state.check()?;
             l.device.as_mut().ok_or("Input session ended")?.emit(a)
         };
@@ -305,6 +327,7 @@ mod tests {
             let events = fake.0.clone();
             let live = Arc::new(Mutex::new(Live {
                 state: monitor::State::default(),
+                source: None,
                 device: Some(Device {
                     sink: Box::new(fake),
                     releases: vec![],

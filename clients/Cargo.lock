@@ -431,6 +431,7 @@ name = "freefall-linux"
 version = "0.1.0"
 dependencies = [
  "ashpd",
+ "async-io",
  "evdev",
  "freefall-client-core",
  "futures-lite",
