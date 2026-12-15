@@ -27,6 +27,36 @@ def check_owner_loss():
         assert reply.unpack() == (1,)
         return {"session_handle": "/session"}
 
+    # A pending picker may never deliver Response. Exercise the real GLib
+    # target watch with a child that exits while the request is outstanding.
+    pending = portal_type.__new__(portal_type)
+    pending.glib = GLib
+    pending.bus = Mock()
+    pending.bus.get_unique_name.return_value = ":1.23"
+    pending.closed = False
+    with subprocess.Popen([sys.executable, "-I", "-c", "import sys; sys.stdin.read()"],
+                          stdin=subprocess.PIPE) as child:
+        stat = Path(f"/proc/{child.pid}/stat").read_bytes()
+        pending.binding = (child.pid, int(stat.rsplit(b")", 1)[1].split()[19]))
+        assert pending.check_target()
+
+        def start(*args):
+            # Mirror the registered request path, but never answer the picker.
+            path = pending.bus.signal_subscribe.call_args.args[3]
+            GLib.idle_add(child.stdin.close)
+            return GLib.Variant("(o)", (path,))
+
+        pending.bus.call_sync.side_effect = start
+        try:
+            pending.request("Start", "(osa{sv})", ("/session", ""), {})
+        except RuntimeError as exc:
+            assert "stopped" in str(exc) and pending.closed
+        else:
+            raise AssertionError("Picker survived target exit")
+        pending.bus.signal_unsubscribe.assert_called_once()
+        assert pending.pending_loop is None
+        print("Pending picker stopped on child exit", flush=True)
+
     # Simulate activation at CreateSession. Name ownership and loss are real.
     responses = iter([acquire, lambda: {}, lambda: {"streams": [(7, {"source_type": 2})]}])
     portal_type.request = lambda *_: next(responses)()

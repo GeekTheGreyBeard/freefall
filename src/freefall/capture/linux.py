@@ -38,14 +38,28 @@ def token(key, replacement=None):
         os.replace(tmp.name, path)
 
 
+def target_alive(pid, start_time):
+    # Match ProcProbe's field 22 in clock ticks. The command may contain
+    # spaces or parentheses. An unreaped process still has a stat file.
+    try:
+        fields = Path(f"/proc/{pid}/stat").read_bytes().rsplit(b")", 1)[1].split()
+        return fields[0] not in (b"Z", b"X", b"x") and int(fields[19]) == start_time
+    except (OSError, IndexError, ValueError):
+        return False
+
+
 class Portal:
     pending_loop = None
+    binding = None
 
-    def __init__(self, private):
+    def __init__(self, private, binding=None):
         import gi
         gi.require_version("Gst", "1.0")
         from gi.repository import Gio, GLib, Gst
 
+        self.binding = binding
+        if binding and not target_alive(*binding):
+            raise RuntimeError("The selected app closed or changed owner")
         Gst.init(None)
         self.gst = Gst
         self.glib = GLib
@@ -93,6 +107,11 @@ class Portal:
         if self.pending_loop is not None:
             self.pending_loop.quit()
 
+    def check_target(self, *_):
+        if self.binding and not target_alive(*self.binding):
+            self.on_close()
+        return not self.closed
+
     def request(self, method, signature, args, options):
         glib = self.glib
         tag = "ff" + uuid.uuid4().hex
@@ -111,6 +130,12 @@ class Portal:
         timer = glib.timeout_source_new_seconds(60)
         timer.set_callback(lambda *_: loop.quit())
         timer.attach()
+        # The user can leave the picker open longer than the app lives.
+        watch = None
+        if self.binding:
+            watch = glib.timeout_source_new(100)
+            watch.set_callback(self.check_target)
+            watch.attach()
         self.pending_loop = loop
         try:
             reply = self.bus.call_sync(BUS, PATH, CAST, method, glib.Variant(signature, (*args, options)),
@@ -119,7 +144,7 @@ class Portal:
                 raise RuntimeError("Unexpected portal request path")
             if not answer and not self.closed:
                 loop.run()
-            if self.closed:
+            if not self.check_target():
                 raise RuntimeError("Screen sharing stopped")
             if not answer or answer[0][0]:
                 raise RuntimeError("Screen sharing denied, cancelled or timed out")
@@ -128,6 +153,8 @@ class Portal:
             self.pending_loop = None
             self.bus.signal_unsubscribe(sub)
             timer.destroy()
+            if watch:
+                watch.destroy()
 
     def connect(self, node):
         reply, fds = self.bus.call_with_unix_fd_list_sync(
@@ -148,7 +175,7 @@ class Portal:
         context = self.glib.MainContext.default()
         while context.pending():
             context.iteration(False)
-        if self.closed or self.bus.is_closed():
+        if not self.check_target() or self.bus.is_closed():
             self.closed = True
             raise RuntimeError("Screen sharing stopped")
         for pipe, _ in self.pipes:
@@ -242,9 +269,10 @@ def worker():
         for line in sys.stdin.buffer:
             request = json.loads(line)
             private = "pid" in request
+            binding = (request["pid"], request["start_time"]) if private else None
             if portal is None:
-                portal = Portal(private)
-            if private != portal.private:
+                portal = Portal(private, binding)
+            if binding != portal.binding:
                 raise RuntimeError("Capture scope changed")
             buf = io.BytesIO()
             portal.grab(request).save(buf, "JPEG", quality=85)

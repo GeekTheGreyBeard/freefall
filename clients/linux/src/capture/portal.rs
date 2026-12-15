@@ -78,6 +78,7 @@ impl Wayland {
         };
         if let Some(b) = binding {
             request["pid"] = json!(b.pid);
+            request["start_time"] = json!(b.start_time);
             request["keep"] = json!(plan.keep);
         }
         if self.worker.is_none() { self.worker = Some(Worker::start(binding)?); }

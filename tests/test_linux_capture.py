@@ -190,11 +190,11 @@ def test_closure_during_encoding_withholds_jpeg(monkeypatch, capsys):
     from unittest.mock import Mock
 
     portal = Mock()
-    portal.private = True
+    portal.binding = (42, 100)
     portal.grab.return_value = Image.new("RGB", (1, 1))
     portal.alive.side_effect = RuntimeError("Screen sharing stopped")
-    monkeypatch.setattr(linux, "Portal", lambda private: portal)
-    monkeypatch.setattr(sys, "stdin", Mock(buffer=io.BytesIO(b'{"pid": 42}\n')))
+    monkeypatch.setattr(linux, "Portal", lambda private, binding: portal)
+    monkeypatch.setattr(sys, "stdin", Mock(buffer=io.BytesIO(b'{"pid": 42, "start_time": 100}\n')))
     linux.worker()
     assert capsys.readouterr().out == "error Screen sharing stopped\n"
     portal.close.assert_called_once()
@@ -232,3 +232,40 @@ def test_stalled_stream_checks_for_revocation(monkeypatch, loss):
     with pytest.raises(RuntimeError, match="No PipeWire frame" if loss == "timeout" else "stopped"):
         portal.grab({"region": [0, 0, 1, 1], "pid": 9, "keep": [[0, 0, 1, 1]]})
     assert sink.emit.call_count == 1
+
+
+def test_target_exit_stops_pending_picker_and_stalled_stream():
+    import os
+    from pathlib import Path
+    import subprocess
+    from unittest.mock import Mock
+
+    # Leave the child unreaped until after the check. PID and start time
+    # still match, but a queued frame must no longer be delivered.
+    with subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"],
+                          stdin=subprocess.PIPE) as child:
+        ticks = int(Path(f"/proc/{child.pid}/stat").read_bytes().rsplit(b")", 1)[1].split()[19])
+        portal = linux.Portal.__new__(linux.Portal)
+        portal.binding = (child.pid, ticks)
+        portal.closed = False
+        portal.pending_loop = Mock()
+        assert portal.check_target()
+        assert not linux.target_alive(child.pid, ticks + 1)
+        child.stdin.close()
+        os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)
+        assert not portal.check_target()
+        portal.pending_loop.quit.assert_called_once()
+        assert portal.closed
+    assert not linux.target_alive(child.pid, ticks)
+
+
+def test_private_worker_rejects_changed_process_before_grab(monkeypatch, capsys):
+    import io
+    from unittest.mock import Mock
+
+    portal = Mock(binding=(42, 99))
+    monkeypatch.setattr(linux, "Portal", lambda private, binding: portal)
+    monkeypatch.setattr(sys, "stdin", Mock(buffer=io.BytesIO(b'{"pid": 42, "start_time": 100}\n')))
+    linux.worker()
+    assert capsys.readouterr().out == "error Capture scope changed\n"
+    portal.grab.assert_not_called()
