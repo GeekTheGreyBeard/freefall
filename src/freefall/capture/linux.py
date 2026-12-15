@@ -45,7 +45,6 @@ class Portal:
 
         Gst.init(None)
         self.gst = Gst
-        self.gio = Gio
         self.glib = GLib
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         self.closed = False
@@ -161,7 +160,7 @@ def validate(streams, request):
     tiles = []
     for _, props in streams:
         # KDE can expose the entire desktop as one positionless stream.
-        desktop = request.get("desktop", request["region"] if "region" in request else None)
+        desktop = request.get("desktop", request.get("region"))
         if ("pid" not in request and len(streams) == 1 and desktop
                 and list(props.get("size", ())) == desktop[2:]
                 and list(props.get("position", desktop[:2])) == desktop[:2]):
@@ -224,6 +223,8 @@ class WaylandBackend:
     def __init__(self):
         self.process = None
         self.lock = threading.Lock()
+        self.failure = None
+        self.desktop = None
 
     def close(self):
         if self.process:
@@ -242,16 +243,20 @@ class WaylandBackend:
 
         rect = list(map(int, (display.x, display.y, display.width_pt, display.height_pt)))
         with self.lock:
+            if self.failure:
+                raise CaptureError(self.failure)
             try:
                 if self.process is None:
                     self.process = subprocess.Popen(
                         ["/usr/bin/python3", "-I", __file__], stdin=subprocess.PIPE,
                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-                from .displays_linux import layout
-                rows = layout()
-                x, y = min(r[0] for r in rows), min(r[1] for r in rows)
-                desktop = [x, y, max(r[0]+r[2] for r in rows)-x, max(r[1]+r[3] for r in rows)-y]
-                payload = json.dumps({"region": rect, "required": [rect], "desktop": desktop})
+                if self.desktop is None:
+                    from .displays_linux import layout
+                    rows = layout()
+                    x, y = min(r[0] for r in rows), min(r[1] for r in rows)
+                    self.desktop = [x, y, max(r[0] + r[2] for r in rows) - x,
+                                    max(r[1] + r[3] for r in rows) - y]
+                payload = json.dumps({"region": rect, "required": [rect], "desktop": self.desktop})
                 self.process.stdin.write((payload + "\n").encode())
                 self.process.stdin.flush()
                 out = self.process.stdout
@@ -259,9 +264,11 @@ class WaylandBackend:
                 if not line.isdecimal() or int(line) > 128 << 20:
                     raise CaptureError(line or "ScreenCast worker stopped. Check system Python and Pillow.")
                 return downscale(Image.open(io.BytesIO(out.read(int(line)))).convert("RGB"), max_edge)
-            except (OSError, ValueError, CaptureError) as exc:
+            except (OSError, ValueError, RuntimeError) as exc:
+                # Capturer retries every tick. Never reopen a denied picker.
+                self.failure = str(exc) or "Screen sharing stopped"
                 self.close()
-                raise CaptureError(str(exc)) from exc
+                raise CaptureError(self.failure) from exc
 
 
 def make_linux_backend(prefer="auto", exclude_bundle_ids=None):
@@ -277,3 +284,13 @@ def make_linux_backend(prefer="auto", exclude_bundle_ids=None):
     if prefer not in ("auto", "mss") or not os.getenv("DISPLAY"):
         raise CaptureError("X11 capture needs DISPLAY and the mss backend")
     return MSSBackend()
+
+
+def spectacle_diagnostic_size():
+    """Explicit KDE one-shot diagnostic only. Never supply pixels to a session."""
+    with tempfile.TemporaryDirectory() as folder:
+        output = Path(folder) / "diagnostic.png"
+        subprocess.run(["spectacle", "-b", "-n", "-o", str(output)], check=True,
+                       timeout=15, capture_output=True)
+        with Image.open(output) as image:
+            return image.size

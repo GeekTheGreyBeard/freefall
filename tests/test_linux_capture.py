@@ -53,3 +53,53 @@ def test_restore_rotation(tmp_path, monkeypatch):
     assert linux.token("monitor") == "second"
     assert linux.token("other") == "untouched"
     assert (tmp_path / "freefall/portal-tokens.json").stat().st_mode & 0o777 == 0o600
+
+
+def test_kde_unified_stream_and_lost_session():
+    desktop = [-100, 0, 400, 300]
+    request = {"region": [0, 0, 300, 300], "desktop": desktop, "required": [[0, 0, 300, 300]]}
+    assert linux.validate([(4, {"size": (400, 300)})], request) == [desktop]
+    with pytest.raises(RuntimeError):
+        linux.validate([(4, {"size": (100, 300)})], request)
+
+
+def test_denial_does_not_reopen_picker(monkeypatch):
+    calls = []
+
+    def denied(*args, **kwargs):
+        calls.append(1)
+        raise OSError("denied")
+
+    monkeypatch.setattr(linux.subprocess, "Popen", denied)
+    monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+    monkeypatch.setattr(displays_linux, "layout", lambda: [(0, 0, 10, 10, 1)])
+    backend = backends.make_backend()
+    for _ in range(2):
+        with pytest.raises(backends.CaptureError, match="denied"):
+            backend.grab(displays.list_displays()[0], 100)
+    assert len(calls) == 1
+
+
+def test_private_stream_closure_and_padding():
+    from unittest.mock import Mock
+
+    portal = linux.Portal.__new__(linux.Portal)
+    portal.closed = False
+    portal.glib = Mock()
+    portal.glib.MainContext.default.return_value.pending.return_value = False
+    portal.gst = Mock(SECOND=1, MessageType=Mock(ERROR=1, EOS=2))
+    portal.streams = [(7, {"pid": 9, "position": (1, 1), "size": (1, 1)})]
+    pipe = Mock()
+    pipe.get_bus.return_value.pop_filtered.return_value = None
+    sample = pipe.get_by_name.return_value.emit.return_value
+    sample.get_caps.return_value.get_structure.return_value.get_value.return_value = 1
+    sample.get_buffer.return_value.extract_dup.return_value = bytes([255, 0, 0, 0])
+    portal.pipes = [(pipe, 0)]
+    request = {"region": [0, 0, 3, 3], "pid": 9, "keep": [[1, 1, 1, 1]]}
+    image = portal.grab(request)
+    assert image.getpixel((1, 1)) == (255, 0, 0)
+    assert image.getpixel((0, 0)) == (0, 0, 0)
+    portal.on_close()
+    with pytest.raises(RuntimeError, match="stopped"):
+        portal.grab(request)
+    assert pipe.get_by_name.return_value.emit.call_count == 1

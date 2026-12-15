@@ -21,6 +21,8 @@ pub(super) struct X11 {
     bounds: Rect,
     pid_atom: Atom,
     list_atom: Atom,
+    private: Option<(TargetBinding, Vec<Window>)>,
+    stopped: bool,
 }
 
 impl X11 {
@@ -36,7 +38,7 @@ impl X11 {
         let bounds = [0, 0, g.width.into(), g.height.into()];
         let pid_atom = conn.intern_atom(false, b"_NET_WM_PID")?.reply()?.atom;
         let list_atom = conn.intern_atom(false, b"_NET_CLIENT_LIST_STACKING")?.reply()?.atom;
-        Ok(Self { conn, root, bounds, pid_atom, list_atom })
+        Ok(Self { conn, root, bounds, pid_atom, list_atom, private: None, stopped: false })
     }
 
     fn inspect(&self, id: Window) -> ResultX<WindowInfo> {
@@ -125,12 +127,19 @@ impl X11 {
         result
     }
 
-    fn frame(&self, plan: &CapturePlan) -> ResultX<Frame> {
+    fn frame(&mut self, plan: &CapturePlan) -> ResultX<Frame> {
         let [x,y,w,h] = region(plan)?;
         let list = if plan.keep.is_some() { self.list()? } else { Vec::new() };
         let windows: Vec<_> = list.iter().map(|(_,w)| w.clone()).collect();
         let binding = owner(plan, self.bounds, &windows)?;
         let rgb = if let Some(b) = binding {
+            // Do not silently switch to a replacement window of the same app.
+            let mut ids: Vec<_> = list.iter().filter(|(_,win)| win.owner == b)
+                .map(|(id,_)| *id).collect();
+            ids.sort_unstable();
+            if self.private.get_or_insert((b, ids.clone())) != &(b, ids) {
+                return Err("The selected X11 windows changed. Restart Private mode.".into());
+            }
             let mut canvas = vec![0; (w*h*3) as usize];
             for (id, win) in list.iter().filter(|(_,win)| win.owner == b) {
                 let [left,top,width,height] = win.rect.map(|v| v as i32);
@@ -165,7 +174,12 @@ impl Capture for X11 {
     }
     fn grab(&mut self, display: u32, plan: &CapturePlan) -> Result<Frame, String> {
         if display != 1 { return Err("Unknown display".into()); }
-        self.frame(plan).map_err(|e| format!("Cannot capture X11 source: {e}"))
+        if self.stopped || (self.private.is_some() && plan.keep.is_none()) {
+            return Err("Private capture stopped. Restart the session.".into());
+        }
+        let result = self.frame(plan).map_err(|e| format!("Cannot capture X11 source: {e}"));
+        if plan.keep.is_some() && result.is_err() { self.stopped = true; }
+        result
     }
 }
 
@@ -184,6 +198,16 @@ fn fixture() -> ResultX<()> {
                     &CreateWindowAux::new().background_pixel(0xff0000))?.check()?;
     c.change_property32(PropMode::REPLACE,id,cap.pid_atom,AtomEnum::CARDINAL,&[std::process::id()])?.check()?;
     c.map_window(id)?.check()?;
+    // The root sees an opaque blue occluder. The target pixmap must stay red.
+    let cover = c.generate_id()?;
+    c.create_window(0,cover,cap.root,30,30,100,80,0,WindowClass::INPUT_OUTPUT,0,
+                    &CreateWindowAux::new().background_pixel(0x0000ff))?.check()?;
+    c.change_property32(PropMode::REPLACE,cover,cap.pid_atom,AtomEnum::CARDINAL,&[1])?.check()?;
+    c.map_window(cover)?.check()?;
+    assert!(cap.inspect(cover).is_err());
+    let root = cap.shared(w as u16, h as u16)?;
+    let offset = ((30*w+30)*4) as usize;
+    assert_eq!(&root[offset..offset+3], &[255,0,0]); // BGRX
     let win = cap.inspect(id)?;
     let scope = CaptureScope::Private { display:1, binding:win.owner, name:"fixture".into() };
     let plan = plan_capture(&scope, full.region, &cap.windows()).unwrap();
@@ -193,5 +217,6 @@ fn fixture() -> ResultX<()> {
     assert_eq!(&cap.window_pixels(id,&win)?[..3], &[255,0,0]);
     c.destroy_window(id)?.check()?;
     assert!(cap.grab(1,&plan).is_err());
+    assert!(cap.grab(1,&full).is_err());
     Ok(())
 }
