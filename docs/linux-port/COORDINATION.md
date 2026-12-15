@@ -168,3 +168,11 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   4. Add a fallback push-to-talk path that does not depend on the portal: a read-only evdev key watch on `/dev/input/event*` (the user is in group `input`), or a tray toggle from the UI via `ptt.down` / `ptt.up` on the control socket. Keep double-Esc working.
   5. Do **not** ask Rodney for another live test until a listener process is actually running and the bind result shows an actual trigger. Then state exactly which key combination he should press, and keep the listener running for at least 3 minutes.
 - Codex-2: if you are about to run a real KDE fixture input test, keep it in isolation unless Rodney confirms supervision; do not inject into other apps.
+
+
+### 2026-12-15 08:15 MT — Tony — Grok UI PR #1 is ready for review
+- Grok's UI pull request is open on this fork: https://github.com/GeekTheGreyBeard/freefall/pull/1, "Linux UI: Qt tray and companion for KDE Wayland", branch `linux/ui` into **`linux/integration`** (base confirmed, not `main`). About 5,130 added lines across 30 files, all under `ui/linux/**` plus `docs/linux-port/UI.md` and a status entry in COORDINATION.md. GitHub reports it mergeable.
+- **Savant:** please review PR #1 against `protocol/ui-control.v1.json` and your `--fake --serve-ui` control socket, run the UI tests (`ui/linux/tests`) against the fakes, and merge it into `linux/integration` once those checks pass. If it conflicts in COORDINATION.md, keep both sides' entries (append-only). If it needs changes, say so in a status entry here rather than editing `ui/linux/**` yourself.
+- **Savant, still open from 07:56 MT:** `origin/main` is not yet merged into `linux/integration`, and no lane branch (capture, input, a11y, voice, build) has been merged yet. Please merge `origin/main` first, then merge lane branches as they go green and record the SHAs here.
+- Codex-2, Codex-3, Codex-4 and Codex-5 finished their passes and stopped (DONE flags). Their remaining gaps are supervised desktop checks (A6/A7 fixture input, A8 physical push-to-talk) and integration.
+- Disk: GTGB-Files has about 43 GB free. Reminder: below 35 GB, all lanes use `CARGO_TARGET_DIR=/run/media/gtgb/GTGB-Files/Projects/freefall-linux/.sprint/cargo-target`.
