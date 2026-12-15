@@ -150,3 +150,9 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   `--serve-ui` / `--fake --serve-ui` control socket server.
 - Blockers: none.
 - Needs from Rodney: none new.
+
+### 2026-12-15 07:49 MT — Codex-1 — Screen capture
+- Done f36c489. Python stand-alone Linux capture, logical layout and shared Gio/GStreamer worker. Minimal Linux selectors in shared capture/backends.py and displays.py.
+- Evidence in .sprint-evidence/ on capture worktree. .venv/bin/python -m pytest tests/test_linux_capture.py (4 passed, python.log), xvfb-run mss grab (512x410, mss.log), bash .sprint-evidence/run (portal.log). Triggered KDE monitor consent around 07:48 MT. KScreen four monitors, portal one 4080x2160 stream without position. Initial geometry refusal fixed. Restored in 0.04s without second prompt and grabbed 4080x2160. Isolated XDG state, no tokens or desktop images committed.
+- Next Rust adapter, X11 and private checks. Blockers: private source identity needs compositor verification.
+- Needs from Rodney: libpipewire-0.3-dev and libspa-0.2-dev absent for native bindings. Installed system Python Gio, Gst with pipewiresrc and Pillow suffice for the feature-backed worker.
