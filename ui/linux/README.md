@@ -24,7 +24,7 @@ cd ui/linux
 python3 -m freefall_ui
 ```
 
-The socket is `$XDG_RUNTIME_DIR/freefall/control.sock` (mode 0600). `FREEFALL_CONTROL_SOCK` or `--socket PATH` overrides it. If `XDG_RUNTIME_DIR` is unset, the client uses `/tmp/freefall-$UID/freefall/control.sock`.
+The socket is `$XDG_RUNTIME_DIR/freefall/control.sock` (mode 0600). `FREEFALL_UI_SOCKET` (the name `freefall-linux` reads), `FREEFALL_CONTROL_SOCK`, or `--socket PATH` overrides it. If `XDG_RUNTIME_DIR` is unset, both sides use `/tmp/freefall-$USER/control.sock`.
 
 Start the real backend with `freefall-linux --serve-ui`. Until that binary exists, use the fake that ships in this directory. It speaks the same newline-delimited JSON API:
 

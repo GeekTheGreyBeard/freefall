@@ -1,11 +1,25 @@
 import json
 import socket
 import threading
+from pathlib import Path
 
 import pytest
 
 from freefall_ui.fake_server import FakeServer
-from freefall_ui.protocol import ControlClient, ProtocolError, scrub
+from freefall_ui.protocol import ControlClient, ProtocolError, default_socket_path, scrub
+
+
+def test_socket_path_matches_the_daemon(monkeypatch):
+    monkeypatch.delenv("FREEFALL_UI_SOCKET", raising=False)
+    monkeypatch.delenv("FREEFALL_CONTROL_SOCK", raising=False)
+    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
+    monkeypatch.setenv("USER", "ada")
+    assert default_socket_path() == Path("/tmp/freefall-ada/control.sock")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", "/run/user/1000")
+    assert default_socket_path() == Path("/run/user/1000/freefall/control.sock")
+    monkeypatch.setenv("FREEFALL_CONTROL_SOCK", "/tmp/from-control.sock")
+    monkeypatch.setenv("FREEFALL_UI_SOCKET", "/tmp/from-ui.sock")
+    assert default_socket_path() == Path("/tmp/from-ui.sock")
 
 
 def test_roundtrip_and_events(tmp_path):

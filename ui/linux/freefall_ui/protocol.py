@@ -5,8 +5,9 @@ Responses: {"id", "ok", "result"} or {"id", "ok": false, "error": {"code", "mess
 Events: {"event", "data"} after subscribe.
 
 The socket is $XDG_RUNTIME_DIR/freefall/control.sock (mode 0600).
-FREEFALL_CONTROL_SOCK overrides it. When XDG_RUNTIME_DIR is unset (a headless
-shell), the fallback is /tmp/freefall-$UID/freefall/control.sock.
+FREEFALL_UI_SOCKET is the daemon's override; FREEFALL_CONTROL_SOCK is
+accepted too. When XDG_RUNTIME_DIR is unset, both sides use
+/tmp/freefall-$USER/control.sock.
 """
 
 from __future__ import annotations
@@ -36,13 +37,15 @@ class Event:
 
 
 def default_socket_path() -> Path:
-    override = os.environ.get("FREEFALL_CONTROL_SOCK")
-    if override:
-        return Path(override)
+    for key in ("FREEFALL_UI_SOCKET", "FREEFALL_CONTROL_SOCK"):
+        override = os.environ.get(key)
+        if override:
+            return Path(override)
     runtime = os.environ.get("XDG_RUNTIME_DIR")
-    if not runtime:
-        runtime = f"/tmp/freefall-{os.getuid()}"
-    return Path(runtime) / "freefall" / "control.sock"
+    if runtime:
+        return Path(runtime) / "freefall" / "control.sock"
+    user = os.environ.get("USER") or "user"
+    return Path(f"/tmp/freefall-{user}") / "control.sock"
 
 
 def scrub(text: str) -> str:
