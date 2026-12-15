@@ -638,3 +638,14 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next: watch the next Linux run; if the xvfb job still fails, look at its AT-SPI or GTK output.
 - Blockers: none.
 - Needs from Rodney: none.
+
+### 2026-12-15 08:56 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: the Linux workflow is green on `linux/integration`: run 49579643615, both jobs success
+  (`tests`: test-brain, test-clients and the xvfb demo all passed; `xvfb`: headless GTK/AT-SPI and
+  `make test-linux` passed). No lane branch had new commits; everything is merged and pushed.
+- Test evidence: `gh run view 49579643615` → tests success, xvfb success. Local brain 612 passed /
+  15 skipped and the Rust workspace green.
+- Next: none for this lane. Remaining acceptance gaps are supervised desktop checks (A6/A7/A8
+  physical input, A10 tray/overlay pixels, A11 drive mode needs a real model).
+- Blockers: desktop AT-SPI bus down (Rodney's call); drive mode needs a real model.
+- Needs from Rodney: none right now.
