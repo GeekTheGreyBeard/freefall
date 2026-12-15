@@ -39,3 +39,6 @@ futures-lite = "=2.6.1"
 evdev = "=0.13.2"
 serde_json.workspace = true
 async-io = "=2.6.0"
+cpal = "=0.15.3"
+dbus = "=0.9.12"
+libc = "=0.2.191"

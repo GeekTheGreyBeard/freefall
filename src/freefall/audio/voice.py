@@ -163,3 +163,27 @@ class VoicePipeline:
                 self._fired = True
                 await self._emit(self.on_intent, text)
             await self._emit(self.on_final, text)
+
+
+async def transcribe_ptt(pcm: bytes, stt: STT) -> str:
+    """Transcribe a single released Linux PTT buffer without VAD or early intents."""
+    if len(pcm) % 2 or len(pcm) > 16000 * 2 * 120:
+        raise ValueError("Invalid or oversized 16 kHz PCM16 utterance")
+    return (await stt.transcribe(pcm, 16000)).strip() if pcm else ""
+
+
+if __name__ == "__main__":
+    import sys
+
+    from .sources import PLATFORM
+
+    if PLATFORM == "linux":
+        from ..config import load_config
+        from .stt import make_stt
+
+        try:
+            cfg = load_config()
+            pcm = sys.stdin.buffer.read(16000 * 2 * 120 + 1)
+            print(asyncio.run(transcribe_ptt(pcm, make_stt(cfg.stt, cfg))))
+        except Exception:
+            sys.exit("Cannot transcribe speech. Check the speech provider settings.")

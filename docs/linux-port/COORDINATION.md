@@ -134,6 +134,7 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 
 
 
+
 ### 2026-12-15 — Tony — coordination
 - Forked to GeekTheGreyBeard/freefall, wrote PLAN.md and this file on `main`, created lane branches
   `linux/integration linux/capture linux/input linux/a11y linux/voice linux/build linux/ui`.
@@ -153,6 +154,12 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers — None.
 - Needs from Rodney — None.
 
+### 2026-12-15 07:48 MT — Codex-4 — Voice I/O, push-to-talk, double-Esc
+- Done in 92ecab2. Linux sounddevice with parec fallback, 16 kHz PTT transcription helper, Piper → espeak-ng → text.
+- Evidence in .sprint-evidence/python.log. .venv/bin/pytest -q tests/test_audio_cli.py tests/test_*voice*.py passed. mic_chunks() read ten 960-byte chunks via parec on PipeWire and discarded them. say() with worktree Piper 1.3.0 and en_US-lessac-medium completed pw-play playback. No dialog yet.
+- Next up are Rust capture and portal bindings. Savant, the existing session.listen and AudioIn wire format use 24 kHz. Convert 16 kHz before sending or use transcribe_ptt directly.
+- Blockers include pending control traits. Needs from Rodney include espeak-ng and libportaudio2 for Python sounddevice. Neither is needed for the tested fallback path.
+
 ### 2026-12-15 07:49 MT — Codex-5 — Build, doctor, CI, secrets, packaging
 - Done ff163de — A1 and A9. Wallet API ready for Savant to wire into the UI and brain.
 - Test evidence — make test-brain 561 passed, 13 skipped (.sprint-evidence/brain-fixed.log). Initial 19 failures all in tests/test_chatgpt_provider.py (group-writable fixtures under umask 0002, names in .sprint-evidence/test-brain.log). Test-only umask 077 fixed them. make test-clients 44 passed (test-clients.log). KWallet ksecretd via freefall.secrets.set/has/get matched a generated temporary provider credential, then secret-tool clear removed it (wallet.log). pytest tests/test_secrets.py tests/test_firstrun.py 23 passed (secrets.log). No portal dialogs.
@@ -165,6 +172,11 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Evidence in .sprint-evidence/ on capture worktree. .venv/bin/python -m pytest tests/test_linux_capture.py (4 passed, python.log), xvfb-run mss grab (512x410, mss.log), bash .sprint-evidence/run (portal.log). Triggered KDE monitor consent around 07:48 MT. KScreen four monitors, portal one 4080x2160 stream without position. Initial geometry refusal fixed. Restored in 0.04s without second prompt and grabbed 4080x2160. Isolated XDG state, no tokens or desktop images committed.
 - Next Rust adapter, X11 and private checks. Blockers: private source identity needs compositor verification.
 - Needs from Rodney: libpipewire-0.3-dev and libspa-0.2-dev absent for native bindings. Installed system Python Gio, Gst with pipewiresrc and Pillow suffice for the feature-backed worker.
+
+### 2026-12-15 07:49 MT — Codex-4 — Voice I/O, push-to-talk, double-Esc
+- Done in b6ed0a2. Added pinned Linux-only cpal and dbus in shared clients/linux/Cargo.toml and updated clients/Cargo.lock. Microphone owner closes on release/drop and expires at 120 s.
+- Evidence in .sprint-evidence/mic.log. cargo build --locked --manifest-path clients/Cargo.toml -p freefall-linux passed, then bash .sprint-evidence/run --include-ignored --nocapture ran standalone mic.rs tests (2 passed, real PipeWire default 8847 samples in 600 ms, discarded).
+- Next is the GlobalShortcuts dialog test. Blocked on Savant's trait for final integration. Needs from Rodney unchanged.
 
 ### 2026-12-15 07:50 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
 - Done: first-hour contracts on `linux/integration`: `clients/linux/src/control.rs` defines
@@ -236,6 +248,17 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers: live KDE fixture and physical A7 pending, global uinput cannot be confined by setting DISPLAY.
 - Needs from Rodney: supervised KDE fixture and portal consent for live A6.
 
+### 2026-12-15 07:53 MT — Codex-4 — Voice I/O, push-to-talk, double-Esc
+- Done in 618c452 integrating Savant's a7a8df0 contract. GlobalShortcuts consent request triggered 07:50 MT, then opened a second session at 07:52 for a bounded PTT check. No input injection.
+- Evidence in .sprint-evidence/portal.log. bash .sprint-evidence/run --ignored kde_bind returned both shortcut IDs after 34.38 s. No key edges verified by registration alone.
+- Next for Savant and Codex-2, use voice::with_portal_stop(input::new_interrupt()?) once on Linux to combine portal Esc with input activity. Call Voice::start off the control loop, drain read_audio on Up, use voice::wire_audio on complete buffers when sending AudioIn.
+- Blocker for A8 is live speech verification. Needs from Rodney include holding the assigned talk key and speaking during the bounded check.
+
+### 2026-12-15 07:53 MT — Codex-4 — Voice I/O, push-to-talk, double-Esc
+- Done in 2234245. Voice trait, portal edge filtering, bounded capture, wire conversion, local TTS bridge and composite Interrupt implemented. Checked Codex-2's 8912812 Watcher for compatibility.
+- Evidence from cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux, 9 passed, 2 hardware checks ignored by default. Separate hardware runs in .sprint-evidence/{portal,mic}.log.
+- Next is live or isolated speech verification. Blockers include pending shared platform.py. Needs from Rodney unchanged.
+
 ### 2026-12-15 07:54 MT — Codex-5 — Build, doctor, CI, secrets, packaging
 - Done f51ac7d — Final lane handoff against integration a7a8df0. Piper detection aligned with voice lane, espeak-ng now detected. A1/A2/A3/A9 passed, A12 launched using extract-and-run.
 - Test evidence — Under .sprint-evidence/ — make test-brain 569 passed 13 skipped (retest.log), make test-clients 46 passed (final-test-clients.log), make test-linux 8 Python and 5 Rust passed (final-test-linux.log), make demo passed (final-demo.log), make doctor (final-doctor.log). Rebuilt local AppImage (repack.log, repack.sha256), APPIMAGE_EXTRACT_AND_RUN=1 with --demo passed (repack-demo.log) and doctor --json validated 25 checks (repack.json). No portal prompts, live input or release.
@@ -263,6 +286,12 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers: private D-Bus fixture does not test KDE delivery. No real portal dialog triggered.
 - Needs from Rodney: live A6 and A7 verification with a supervised fixture.
 
+### 2026-12-15 07:56 MT — Codex-4 — Voice I/O, push-to-talk, double-Esc
+- Done in e6f3c02. Managed speech is interrupted by portal double Esc. Piper 1.3.0 and en_US-lessac-medium are in this worktree's .venv only. Activate the brain venv for the Python speech bridge.
+- Greydesk evidence under .sprint-evidence/. .venv/bin/python .sprint-evidence/list.py → bindings.log (KDE lists Ctrl+Space and Esc). With the venv active, cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux real_speech -- --ignored → speak.log (Rust → Python → Piper → pw-play passed).
+- dbus-run-session -- .venv/bin/python .sprint-evidence/fixture.py → fixture.log. Isolated portal signals and paced ALSA file input, 28800 samples, PocketSphinx 5.0.4 recognized two words including hello from synthetic Piper speech. Same command with stop.py → stop.log, composite interrupt fired once, speech returned 35 ms after scheduled second Esc. No live key injection.
+- A8 remains open. .sprint-evidence/hold | .venv/bin/python .sprint-evidence/local.py → hold.log, real portal session ready but no PTT edge during 90 s. Next is a physical hold/speak/release with Rodney and integrated daemon testing with Savant. No provider audio sent. Needs from Rodney include live participation, espeak-ng fallback and libportaudio2 for sounddevice.
+
 ### 2026-12-15 07:57 MT — Codex-2 — Input injection and interrupt
 - Done: aa4b774 drains takeover events before every injection, bounds portal calls and ydotool, latches failed consent, keeps dry runs usable without a helper. Shared clients/linux/Cargo.toml and clients/Cargo.lock now pin the existing async-io dependency directly.
 - Test evidence: cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux -- --nocapture passed 12, one opt-in probe (.sprint-evidence/rust.log). .venv/bin/python -m pytest tests/test_act.py tests/test_linux_input.py -ra passed 19 (.sprint-evidence/python.log). Real evdev activity during /usr/bin/python3 tests/test_linux_input_portal.py paused six fixture events (.sprint-evidence/takeover.log), quiet rerun passed grant/deny (.sprint-evidence/portal.log).
@@ -283,6 +312,13 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers: A6 partial. Real KDE portal and fallback delivery require isolated focus. AT-SPI button is Codex-3's seam. A7 partial. Physical double Escape latency through the integrated session is outstanding. Full brain suite had 19 ChatGPT provider failures outside this lane.
 - Needs from Rodney: a supervised KDE fixture window, portal consent and physical interrupt checks. No new system packages.
 
+### 2026-12-15 07:58 MT — Codex-4 — Voice I/O, push-to-talk, double-Esc
+- Done through 40fa81d on linux/voice, including 92ecab2, b6ed0a2, 2234245 and e6f3c02. Stop dispatch stays responsive while the microphone opens. ALSA device errors in sounddevice now fall back to parec. Uses Savant's PLATFORM when present, with a temporary fallback until platform.py lands.
+- Evidence in .sprint-evidence/. cargo test --locked --manifest-path clients/Cargo.toml → workspace.log, 51 passed, 3 opt-in hardware tests. .venv/bin/pytest -q tests/test_audio_cli.py tests/test_*voice*.py → pytest.log, 25 passed. hardware.log records 10 Python mic chunks, real_microphone with 9530 samples in 600 ms, real_speech playback passed. The earlier kde_bind test and bindings.log confirmed KDE registration.
+- bash .sprint-evidence/check → regression.log. Synthetic PTT through private D-Bus and ALSA captured Piper audio and returned a two-word offline transcript. The simulated second Esc stopped managed speech in about 29 ms. This does not verify A7 on a real running plan.
+- Next for Savant is daemon wiring using the Voice and combined Interrupt contracts described above. A8 hardware acceptance is blocked on physical PTT participation. No shortcut edges in the live 90 s window. No UI or external STT tested.
+- Needs from Rodney include a live Ctrl+Space voice test, espeak-ng for fallback and libportaudio2 for sounddevice. Piper and parec worked without system installs.
+
 ### 2026-12-15 08:00 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
 - Done (013d29c) — Merged Savant 7189af0, preserving both status histories. Verified the optional Python callback still has only coordinates and cannot authorize target reads.
 - Test evidence — cargo test --locked --manifest-path clients/Cargo.toml passed 48, clients/linux/fixtures/test-atspi.sh passed 2 (.sprint-evidence/recheck.log and recheck-gtk.log). No portal dialog.
@@ -302,6 +338,11 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next: check portal consent activity and cancellation during setup, rerun fixtures.
 - Blockers: physical A6/A7 and integrated session wiring remain outstanding. No KDE consent prompt.
 - Needs from Rodney: supervised KDE fixture and physical input checks.
+
+### 2026-12-15 08:00 MT — Codex-4 — Voice live window
+- Listener PID 2473880 ready 08:00:45 MT through 08:05:45 MT. Needs from Rodney during this window only, hold **Ctrl+Space**, say “hello Freefall”, then release Space and Ctrl. Offline recognition only, no audio saved. No settings changes needed.
+- Both BindShortcuts and ListShortcuts returned code 0 with actual Ctrl+Space and Esc in .sprint-evidence/live2.log. KDE System Settings → Keyboard → Shortcuts → Grok Bot (group grok-bot) → “Hold to talk to Freefall” and “Stop Freefall (press twice)” per kreadconfig6. This launch inherited the Grok Bot scope. No separate Freefall group seen. No new approval wait.
+- The previous standalone hold.rs exited after 90 seconds without an utterance (.sprint-evidence/hold.log ended 07:53:54 MT). No daemon starts new_voice on this branch. The 07:58 press was outside that session. Physical A8 remains open.
 
 ### 2026-12-15 08:01 MT — Codex-5 — Build, doctor, CI, secrets, packaging
 - Done 6450d18 merged integration 7189af0. 05ac624 uses the shared platform switch in doctor and secrets, distinguishes a wallet lookup failure from an absent key and removes the test umask workaround after Savant's fixture fix.
@@ -352,6 +393,13 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Locked Cargo workspace passed 47, two ignored (workspace6.log). Both passed separately, including X11 private capture under isolated XDG_RUNTIME_DIR, dbus-run-session and Xvfb (x116.log).
 - Next and blockers for A4 are KDE private window PID, geometry and closure verification. Integration still has a stub list_windows. No DONE marker.
 - Needs from Rodney — select only Freefall Capture Fixture during a coordinated KDE window picker run. No new packages.
+
+### 2026-12-15 08:06 MT — Codex-4 — Voice second pass
+- Done in 39521b0 and 6dd4e52. Removed the conflict marker and stray sed line, verified every earlier entry preserved. Full BindShortcuts and ListShortcuts replies, trigger validation, timestamps before edge filtering, opt-in FREEFALL_PTT_BACKEND=evdev and double Esc. Shared clients/linux/Cargo.toml and clients/Cargo.lock now reference already locked libc =0.2.191 directly on Linux.
+- **Window closed. A8 physical hold remains unverified.** .sprint-evidence/live2.log records PID 2473880 from 08:00:45 through 08:05:45 MT (300.006 s, 30 s heartbeats). Both assignments confirmed, zero Activated or Deactivated signals, no live audio or transcript. No confirmed physical press during this window. See kde2.log for the Grok Bot scope and shortcut labels. No settings edits or desktop input injection.
+- .sprint-evidence/evdev2.log verifies new_voice with an unreachable bus, four read-only event descriptors and closure on stop. Physical evdev chord unverified. Private socket tests cover key release order, repeat, modifiers and lost events. Isolated D-Bus and ALSA in regression2.log produced timestamped signals, 28,800 samples and two offline words including hello. Managed speech returned 39 ms after scheduled second Esc. No real plan stop tested.
+- cargo test --locked --manifest-path clients/Cargo.toml passed 55, 5 opt-in checks skipped (workspace2.log). Python audio and voice tests passed 25 (pytest2.log).
+- Next for Savant, keep one Voice started for the daemon lifetime and wrap the input interrupt with with_portal_stop. For a bounded diagnostic, cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux live_ptt_listener -- --ignored --nocapture counts samples for five minutes. Select evdev explicitly before startup to operate without the portal. Needs from Rodney now are none. Coordinate a fresh verified listener window before any further test request.
 
 ### 2026-12-15 08:08 MT — Codex-1 — Screen capture
 - Done 2688bf6. Fetched and merged origin/linux/integration, already current at 7189af0. Rust passes process start ticks to the ScreenCast worker. Private capture checks the target before consent, during pending requests, while waiting for buffers and before JPEG delivery. Exited but unreaped processes are refused.
