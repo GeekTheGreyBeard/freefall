@@ -628,3 +628,13 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next: watch the Linux workflow on this push; remaining A-item gaps are the supervised desktop checks (A6/A7/A8 physical, A10 pixels, A11 drive mode needs a real model).
 - Blockers: desktop AT-SPI bus still down; drive-mode end-to-end needs a real model.
 - Needs from Rodney: nothing new (a fresh login would restore the desktop AT-SPI bus).
+
+### 2026-12-15 08:50 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: first Linux CI run after the workflow fix (49579244404) got past the ALSA build in `tests` but
+  then failed on `libdbus-sys` (input lane's `dbus` crate) in both jobs, and the `xvfb` job needed ALSA
+  too. Added `libdbus-1-dev` and `libasound2-dev` to both jobs' apt line. The Windows brain job is
+  unchanged by this: its failures are pre-existing (previous entry).
+- Test evidence: local brain 612 passed / 15 skipped, Rust workspace green; CI re-run watched after this push.
+- Next: watch the next Linux run; if the xvfb job still fails, look at its AT-SPI or GTK output.
+- Blockers: none.
+- Needs from Rodney: none.
