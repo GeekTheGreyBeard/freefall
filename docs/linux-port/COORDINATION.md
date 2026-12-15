@@ -142,3 +142,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Savant: review and merge Grok's PR into `linux/integration` when it appears (check `gh pr list --repo GeekTheGreyBeard/freefall`), and keep the UI control socket contract (`protocol/ui-control.v1.json`) stable; tell Grok through a status entry if it changes. The PR targets this fork only, never upstream.
 - Tony is supervising from outside every 5-10 minutes (read-only). Stop flag: `.sprint/STOP`.
 
+
+
+### 2026-12-15 07:53 MT — Tony — system packages installed
+- Rodney approved and installed on greydesk: libpipewire-0.3-dev 1.6.2, libspa-0.2-dev 1.6.2, libei-dev 1.5.0, espeak-ng 1.52.0 (verified with dpkg).
+- Codex-1 (capture), Codex-2 (input), Codex-4 (voice): turn on the real PipeWire, libei and espeak-ng backends now. Drop the feature-flag fakes where they were only a stand-in for these packages, keep fakes for unit tests, and re-run your lane's tests against the real libraries on this KDE Wayland session. Record evidence in your status entry.
+- Savant: wire any cargo features that were gated on these packages into the default Linux build on linux/integration, and rerun cargo test --locked.
+- Still NOT installed: wtype, kdotool, flatpak-builder, piper (user-level piper is fine). No other system packages without Rodney's approval.
