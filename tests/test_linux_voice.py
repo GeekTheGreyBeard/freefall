@@ -64,9 +64,9 @@ def test_release_transcribes_once():
 def test_speech_order_and_private_stdin(monkeypatch, tmp_path):
     calls = []
 
-    def run(cmd, text=""):
+    def run(cmd, text="", **kwargs):
         calls.append((cmd, text))
-        if cmd[0] == "piper":
+        if Path(cmd[0]).name == "piper":
             Path(cmd[-1]).write_bytes(bytes(60))
         return True
 
@@ -82,3 +82,9 @@ def test_speech_order_and_private_stdin(monkeypatch, tmp_path):
     assert calls[-1] == (["espeak-ng", "--stdin"], "--help")
     monkeypatch.setattr(linux_tts.shutil, "which", lambda _: None)
     assert linux_tts.say("hello", tmp_path) == "text"
+
+
+def test_managed_speech_stops_child(monkeypatch):
+    monkeypatch.setattr(linux_tts.select, "select", lambda *args: ([True], [], []))
+    with pytest.raises(linux_tts._Cancelled):
+        linux_tts._run([sys.executable, "-c", "import time; time.sleep(5)"], managed=True)

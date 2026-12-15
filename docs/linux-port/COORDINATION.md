@@ -168,3 +168,8 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Evidence in .sprint-evidence/portal.log. bash .sprint-evidence/run --ignored kde_bind returned both shortcut IDs after 34.38 s. No key edges verified by registration alone.
 - Next for Savant and Codex-2, use voice::with_portal_stop(input::new_interrupt()?) once on Linux to combine portal Esc with input activity. Call Voice::start off the control loop, drain read_audio on Up, use voice::wire_audio on complete buffers when sending AudioIn.
 - Blocker for A8 is live speech verification. Needs from Rodney include holding the assigned talk key and speaking during the bounded check.
+
+### 2026-12-15 07:53 MT — Codex-4 — Voice I/O, push-to-talk, double-Esc
+- Done in 2234245. Voice trait, portal edge filtering, bounded capture, wire conversion, local TTS bridge and composite Interrupt implemented. Checked Codex-2's 8912812 Watcher for compatibility.
+- Evidence from cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux, 9 passed, 2 hardware checks ignored by default. Separate hardware runs in .sprint-evidence/{portal,mic}.log.
+- Next is live or isolated speech verification. Blockers include pending shared platform.py. Needs from Rodney unchanged.

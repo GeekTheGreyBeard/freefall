@@ -183,20 +183,31 @@ impl Voice for LinuxVoice {
             return Ok(());
         }
         let error = "Cannot start local speech. Check the Freefall Python environment.";
+        let generation = STOP.load(Ordering::Acquire);
         let mut child = Command::new("python3")
-            .args(["-m", "freefall.audio.linux_tts"])
+            .args(["-m", "freefall.audio.linux_tts", "--managed"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .map_err(|_| error)?;
-        let wrote = child.stdin.take().unwrap().write_all(text.as_bytes());
+        // Keep the pipe open while speaking. EOF tells Python to stop its own
+        // player immediately, including if the daemon exits unexpectedly.
+        let mut pipe = child.stdin.take().unwrap();
+        let wrote = writeln!(pipe, "{}", text.replace(['\n', '\r'], " "));
+        while wrote.is_ok() && generation == STOP.load(Ordering::Acquire) {
+            if child.try_wait().map_err(|_| error)?.is_some() {
+                break;
+            }
+            thread::sleep(std::time::Duration::from_millis(20));
+        }
+        drop(pipe);
         let output = child.wait_with_output().map_err(|_| error)?;
         if wrote.is_err() || !output.status.success() {
             return Err(error.into());
         }
         match output.stdout.trim_ascii() {
-            b"piper" | b"espeak-ng" => Ok(()),
+            b"piper" | b"espeak-ng" | b"cancelled" => Ok(()),
             _ => Err("Showing text only. Install a Piper voice or espeak-ng for speech.".into()),
         }
     }
@@ -233,6 +244,12 @@ mod tests {
         assert!(combined.stop_requested());
         assert!(!combined.stop_requested());
         combined.stop();
+    }
+
+    #[test]
+    #[ignore = "plays a short test through the configured speech engine"]
+    fn real_speech() {
+        new_voice().unwrap().speak("Freefall speech test.").unwrap();
     }
 
     #[test]
