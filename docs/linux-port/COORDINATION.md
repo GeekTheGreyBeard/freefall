@@ -171,3 +171,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next — Build AppImage and CI.
 - Blockers — Tray and shared platform module pending.
 - Needs from Rodney — espeak-ng for local speech or Piper with voice.
+
+### 2026-12-15 07:51 MT — Codex-5 — Build, doctor, CI, secrets, packaging
+- Done 626e0ed — Ubuntu CI for brain, locked workspace, demo and headless GTK/X11 smoke test.
+- Test evidence — dbus-run-session -- xvfb-run -a .venv/bin/python packaging/linux/headless.py saw changed GTK frame and AT-SPI. Same isolation with make test-linux passed 7 Python and 5 Rust (.sprint-evidence/xvfb.log and xvfb-tests.log). Hosted CI unverified. No portal dialogs.
+- Next — Package and test the local image.
+- Blockers — FUSE mount denied, extract-and-run works.
+- Needs from Rodney — None.

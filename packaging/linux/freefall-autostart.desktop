@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Freefall (start at login)
+Comment=Voice and screen assistant
+Exec=freefall
+Icon=ai.freefall.app
+Terminal=false

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+root=$(dirname "$(readlink -f "$0")")
+export FREEFALL_PYTHON="$root/usr/bin/python3.12"
+export PATH="$root/usr/bin:$PATH"
+case ${1:-} in
+    --demo) exec "$FREEFALL_PYTHON" -I -B "$root/usr/share/freefall/demo.py" ;;
+    --client) shift; exec "$root/usr/bin/freefall-linux" "$@" ;;
+    "") if [ -x "$root/usr/bin/freefall-tray" ]; then
+            exec "$root/usr/bin/freefall-tray"
+        fi
+        set -- doctor ;;
+esac
+exec "$FREEFALL_PYTHON" -I -B -m freefall.cli "$@"

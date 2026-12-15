@@ -1,0 +1,31 @@
+{
+  "app-id": "ai.freefall.app",
+  "runtime": "org.freedesktop.Platform",
+  "runtime-version": "25.08",
+  "sdk": "org.freedesktop.Sdk",
+  "command": "freefall",
+  "finish-args": [
+    "--share=network",
+    "--socket=wayland",
+    "--socket=pulseaudio",
+    "--talk-name=org.a11y.Bus",
+    "--talk-name=org.freedesktop.secrets"
+  ],
+  "modules": [
+    {
+      "name": "freefall",
+      "buildsystem": "simple",
+      "build-commands": [
+        "mkdir -p /app/bin",
+        "cp -a usr /app/",
+        "install -m755 AppRun /app/AppRun",
+        "ln -s ../AppRun /app/bin/freefall",
+        "install -Dm644 ai.freefall.app.desktop /app/share/applications/ai.freefall.app.desktop",
+        "install -Dm644 ai.freefall.app.svg /app/share/icons/hicolor/scalable/apps/ai.freefall.app.svg"
+      ],
+      "sources": [
+        { "type": "dir", "path": "../../dist/squashfs-root" }
+      ]
+    }
+  ]
+}
