@@ -44,3 +44,16 @@ def test_missing_tools(monkeypatch, capsys):
 def test_monitor_is_not_mic(monkeypatch):
     monkeypatch.setattr(doctor_linux, "_probe", lambda *args: "1 speaker.monitor driver")
     assert not doctor_linux._microphone()
+
+
+def test_ui_schema(monkeypatch):
+    from pathlib import Path
+
+    import jsonschema
+
+    from freefall.config import Config
+
+    monkeypatch.setattr(doctor_linux, "_probe", lambda *args: "")
+    path = Path(__file__).resolve().parents[1] / "protocol/ui-control.v1.json"
+    schema = json.loads(path.read_text())["$defs"]["DoctorResult"]
+    jsonschema.validate({"checks": doctor_linux.checks(Config())}, schema)

@@ -164,3 +164,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   `--serve-ui` / `--fake --serve-ui` control socket server.
 - Blockers: none.
 - Needs from Rodney: none new.
+
+### 2026-12-15 07:50 MT — Codex-5 — Build, doctor, CI, secrets, packaging
+- Done e8db58a — A2 doctor ade6d20, merged integration contracts.
+- Test evidence — make doctor and make doctor DOCTOR_ARGS=--json on Wayland (.sprint-evidence/doctor.log and doctor.json). jsonschema validated DoctorResult. ScreenCast v5, RemoteDesktop and GlobalShortcuts v2, InputCapture and Secret v1. AT-SPI GetAddress succeeded but connecting to that bus failed intermittently. make test-linux passed (test-linux.log). No consent dialogs.
+- Next — Build AppImage and CI.
+- Blockers — Tray and shared platform module pending.
+- Needs from Rodney — espeak-ng for local speech or Piper with voice.
