@@ -43,6 +43,17 @@ fn region(plan: &CapturePlan) -> Result<Rect, String> {
     Ok(rect)
 }
 
+// Check state and start ticks in one snapshot. An exited app can still
+// have a matching /proc entry when the final JPEG reaches the client.
+fn target_alive(binding: TargetBinding) -> bool {
+    let Ok(stat) = std::fs::read_to_string(format!("/proc/{}/stat", binding.pid)) else {
+        return false;
+    };
+    let state = stat.rsplit_once(')').and_then(|(_, tail)| tail.split_whitespace().next());
+    !matches!(state, None | Some("Z" | "X" | "x"))
+        && crate::proc::start_time_from_stat(&stat) == Some(binding.start_time)
+}
+
 // CapturePlan contains no binding. Recompute the complete plan for each
 // candidate and refuse ambiguous matches. FrameGuard checks the session binding.
 fn owner(plan: &CapturePlan, bounds: Rect, windows: &[WindowInfo]) -> Result<Option<TargetBinding>, String> {
@@ -64,7 +75,7 @@ fn owner(plan: &CapturePlan, bounds: Rect, windows: &[WindowInfo]) -> Result<Opt
         }
     }
     match found {
-        Some(b) if ProcProbe.start_time(b.pid) == Some(b.start_time) => Ok(found),
+        Some(b) if target_alive(b) => Ok(found),
         _ => Err("The selected window moved, closed or changed owner".into()),
     }
 }
@@ -86,5 +97,32 @@ mod tests {
         let mut other = w.clone();
         other.owner.pid += 1;
         assert!(owner(&plan, bounds, &[w, other]).is_err());
+    }
+
+    #[test]
+    fn unreaped_owner_is_refused() {
+        use std::{process::Command, thread, time::Duration};
+
+        let mut child = Command::new("/bin/true").spawn().unwrap();
+        let pid = child.id();
+        // Wait for exit without reaping. The stale window list and start
+        // ticks still match until wait() removes the process entry.
+        let exited = (0..200).any(|_| {
+            let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+            if stat.contains(") Z ") {
+                return true;
+            }
+            thread::sleep(Duration::from_millis(5));
+            false
+        });
+        let binding = TargetBinding { pid, start_time: ProcProbe.start_time(pid).unwrap() };
+        let scope = CaptureScope::Private { display: 1, binding, name: String::new() };
+        let bounds = [0, 0, 100, 100];
+        let windows = [WindowInfo { owner: binding, rect: [10., 10., 20., 20.], on_screen: true }];
+        let plan = plan_capture(&scope, bounds.map(f64::from), &windows).unwrap();
+        let result = owner(&plan, bounds, &windows);
+        child.wait().unwrap();
+        assert!(exited);
+        assert!(result.is_err());
     }
 }

@@ -153,13 +153,20 @@ impl X11 {
                     let dst = ((row-y)*w + start-x) as usize * 3;
                     canvas[dst..dst+len].copy_from_slice(&pixels[src..src+len]);
                 }
-                if self.inspect(*id)? != *win { return Err("Window closed or moved".into()); }
             }
             canvas
         } else { self.pixels(self.root, w as u16, h as u16)? };
         let mut jpeg = Vec::new();
         jpeg_encoder::Encoder::new(&mut jpeg, 85)
             .encode(&rgb, w as u16, h as u16, jpeg_encoder::ColorType::Rgb)?;
+        // A window can close while another window is being copied or the
+        // combined image is being encoded. Recheck before releasing pixels.
+        if let Some(b) = binding {
+            for (id, win) in list.iter().filter(|(_, win)| win.owner == b) {
+                if self.inspect(*id)? != *win { return Err("Window closed or moved".into()); }
+            }
+            if !target_alive(b) { return Err("Window process exited".into()); }
+        }
         Ok(Frame { jpeg, width:w as u32, height:h as u32, owner:binding })
     }
 }
