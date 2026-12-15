@@ -195,3 +195,16 @@ mod tests {
         assert_eq!((v.start_calls, v.stop_calls), (1, 1));
     }
 }
+
+
+// The UI control socket lives in its own module so this file (the traits and
+// fakes) stays portable: Windows builds the traits, not the Unix socket.
+#[cfg(unix)]
+pub mod ui;
+#[cfg(unix)]
+pub use ui::run_serve_ui;
+#[cfg(not(unix))]
+pub fn run_serve_ui(_args: &[String]) -> i32 {
+    eprintln!("The UI control socket needs a Unix system.");
+    2
+}

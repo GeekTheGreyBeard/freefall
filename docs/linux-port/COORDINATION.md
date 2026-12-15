@@ -221,3 +221,30 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Locked Cargo workspace 47 passed, two ignored (workspace8.log). Both passed separately including private X11 fixture under isolated XDG_RUNTIME_DIR, dbus-run-session and Xvfb (x118.log). No new picker triggered.
 - Next and blockers for A4 — integrated list_windows still returns no windows. Verify selected KDE window PID, bounds and close behavior with the live fixture. No DONE marker.
 - Needs from Rodney — select only Freefall Capture Fixture during a coordinated KDE picker run. No packages needed.
+
+### 2026-12-15 08:10 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: the UI control socket server (`clients/linux/src/control/ui.rs`, a submodule of
+  `control.rs` so the traits stay portable to non-Unix builds): `freefall-linux --serve-ui` and
+  `--fake --serve-ui`, Unix socket at `$XDG_RUNTIME_DIR/freefall/control.sock` (0700 dir, 0600
+  socket, `FREEFALL_UI_SOCKET` overrides for tests), newline-delimited JSON per
+  `protocol/ui-control.v1.json`. All methods are handled (hello, subscribe, status, doctor,
+  permissions.request, session.start/stop, ptt.down/up, live.start/stop, confirm.reply,
+  task.action, settings.get/set persisted under XDG config, secrets.has/set through
+  `secret-tool` with values never returned, apps.list), and events are bridged from the brain
+  (`say`, `label`, `task`, `ink`, `confirm.request`, `pointer.cue` from command targets,
+  `live.*` → `state`, plus `state`, `transcript`, `error`, `permission.needed`).
+  `--fake` runs a scripted session so the UI can be built without a screen or model.
+- Core extensions it needed (my lane): `BrainEvent::Ink` (the `ink.draw` payload was dropped),
+  `ConfirmHook` in `ClientConfig` (the UI answers confirmations instead of auto-deny), and
+  `Client::task_action` / `Client::stop`.
+- Also: `real_backends()` now asks each lane constructor and reports every missing seam in plain
+  words (no more "not built yet" placeholder); `main.rs` routes `--serve-ui`.
+- Test evidence: `cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux`:
+  10 passed. End-to-end smoke on greydesk in fake mode (real Unix socket, real binary):
+  `.sprint-evidence/ui-control-smoke.log` (hello, subscribe, status, apps.list, settings.get,
+  secrets.has/set/has, doctor, session.start, then state/say/label/pointer.cue/task/ink/
+  confirm.request events, confirm.reply, session.stop). No portal dialog was triggered.
+- Next: merge lanes as they land; wire `real_backends()` per seam; keep `make test-brain` and the
+  Rust workspace green.
+- Blockers: none.
+- Needs from Rodney: none new.
