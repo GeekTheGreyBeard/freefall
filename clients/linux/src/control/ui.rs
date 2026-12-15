@@ -373,7 +373,9 @@ impl Server {
                 let value = str_param(p, "value")?;
                 let mut settings = self.shared.settings.lock().unwrap();
                 settings.set(&key, &value)?;
-                settings.save().map_err(|e| ApiError::new("internal", e))?;
+                if !self.shared.fake {
+                    settings.save().map_err(|e| ApiError::new("internal", e))?;
+                }
                 if key == "provider" {
                     *self.shared.provider.lock().unwrap() = settings.provider.clone();
                 }
@@ -600,6 +602,10 @@ impl Settings {
 
     fn load(fake: bool) -> Self {
         let mut s = Self::defaults(fake);
+        // Fake mode is for UI development: never read or write the user's real settings.
+        if fake {
+            return s;
+        }
         if let Ok(text) = std::fs::read_to_string(Self::path())
             && let Ok(v) = serde_json::from_str::<Value>(&text)
         {

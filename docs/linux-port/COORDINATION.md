@@ -565,3 +565,13 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next: merge Grok's remaining UI pushes; A11 drive half still needs a real model.
 - Blockers: none.
 - Needs from Rodney: none.
+
+### 2026-12-15 08:44 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: fake mode no longer reads or writes the user's real settings file
+  (`~/.config/freefall/settings.json`); UI development with `--fake --serve-ui` keeps settings in memory.
+  Real mode still persists them (0600, atomic rename).
+- Test evidence: `cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux` → 32 passed,
+  13 ignored.
+- Next: merge the remaining UI pushes, then the drive-mode A11 half when a real model is available.
+- Blockers: none.
+- Needs from Rodney: none.
