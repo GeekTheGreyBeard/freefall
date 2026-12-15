@@ -142,3 +142,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next — Check A1 failures, implement doctor and secret storage.
 - Blockers — Tray absent in integration.
 - Needs from Rodney — None.
+
+### 2026-12-15 07:49 MT — Codex-5 — Build, doctor, CI, secrets, packaging
+- Done ff163de — A1 and A9. Wallet API ready for Savant to wire into the UI and brain.
+- Test evidence — make test-brain 561 passed, 13 skipped (.sprint-evidence/brain-fixed.log). Initial 19 failures all in tests/test_chatgpt_provider.py (group-writable fixtures under umask 0002, names in .sprint-evidence/test-brain.log). Test-only umask 077 fixed them. make test-clients 44 passed (test-clients.log). KWallet ksecretd via freefall.secrets.set/has/get matched a generated temporary provider credential, then secret-tool clear removed it (wallet.log). pytest tests/test_secrets.py tests/test_firstrun.py 23 passed (secrets.log). No portal dialogs.
+- Next — Doctor and packaging.
+- Blockers — None.
+- Needs from Rodney — None.

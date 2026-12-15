@@ -388,6 +388,12 @@ def _port_open(host: str, port: int) -> bool:
 
 def cmd_doctor(args) -> int:
     cfg = _config_from_args(args)
+    if sys.platform == "linux":
+        from .doctor_linux import report
+
+        specs = args.ping_spec or [s for v, s in DEFAULT_PING_MODELS.items() if cfg.api_key(v)]
+        pings = [asyncio.run(_ping(spec, cfg)).startswith("ok") for spec in specs] if args.ping else []
+        return report(cfg, args.json, pings)
     print(f"freefall {__version__} doctor\n")
     print("Permissions (granted to the app that runs this terminal):")
     perms = _perm_checks()
@@ -809,6 +815,8 @@ def build_parser() -> argparse.ArgumentParser:
     common(d)
     d.add_argument("--ping", action="store_true", help="send a tiny request to each provider with a key")
     d.add_argument("--ping-spec", action="append", help="provider spec to ping (repeatable)")
+    if sys.platform == "linux":
+        d.add_argument("--json", action="store_true", help="output ui-control.v1 doctor checks")
     d.set_defaults(func=cmd_doctor)
 
     rp = sub.add_parser("replay", help="print a recorded run (JSONL) with its timing table")
