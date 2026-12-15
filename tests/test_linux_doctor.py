@@ -71,3 +71,21 @@ def test_piper_needs_voice_metadata_and_player(monkeypatch, tmp_path):
     assert not doctor_linux._tts()
     tools.add("pw-play")
     assert doctor_linux._tts()
+
+
+@pytest.mark.parametrize("reply, expected", [
+    (None, "wallet status unknown"),
+    ("aoao 0 0", "not found"),
+    ('aoao 0 1 "/locked"', "(wallet)"),
+])
+def test_wallet_presence_is_distinct_from_probe_failure(monkeypatch, reply, expected):
+    from types import SimpleNamespace
+
+    monkeypatch.delenv("TEST_KEY", raising=False)
+    monkeypatch.setattr(doctor_linux, "_probe", lambda *args: "")
+    monkeypatch.setattr(doctor_linux, "_bus", lambda *args: "ao 0")
+    result = SimpleNamespace(returncode=0, stdout=reply) if reply else None
+    monkeypatch.setattr(doctor_linux.secrets, "_run", lambda argv: result)
+    rows = doctor_linux.checks(SimpleNamespace(key_envs={"test": ["TEST_KEY"]}))
+    assert expected in rows[-1]["label"]
+    assert rows[-1]["status"] == ("ok" if expected == "(wallet)" else "warn")

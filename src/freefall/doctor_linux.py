@@ -108,8 +108,14 @@ def checks(cfg):
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
             continue
         source = "environment" if os.getenv(name, "").strip() else ""
-        if not source and wallet and secrets.has(name):
-            source = "wallet"
+        if not source:
+            saved = secrets.presence(name) if wallet else None
+            if saved is None:
+                check("key." + name, name + " not set here, wallet status unknown", False,
+                      "Check Secret Service and busctl, or set this name in your environment.")
+                continue
+            if saved:
+                source = "wallet"
         check("key." + name, name + (f" ({source})" if source else " not found"), source,
               "Only needed for this provider. Save it in Settings or set it in your environment.")
     return rows

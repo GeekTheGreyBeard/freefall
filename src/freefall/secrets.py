@@ -4,7 +4,8 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-import sys
+
+from .platform import PLATFORM
 
 SERVICE = "ai.freefall.app"
 _TOOL = "/usr/bin/secret-tool"
@@ -43,9 +44,9 @@ def keychain_present(name, run=_run):
 
 def get(name: str) -> str | None:
     _validate(name)
-    if sys.platform == "darwin":
+    if PLATFORM == "macos":
         result = _run([*_find(name), "-w"])
-    elif sys.platform == "linux":
+    elif PLATFORM == "linux":
         result = _run([_TOOL, "lookup", *_attributes(name)])
     else:
         return None
@@ -54,19 +55,29 @@ def get(name: str) -> str | None:
     return None
 
 
-def has(name: str) -> bool:
+def presence(name: str) -> bool | None:
     """Search metadata without reading passwords or unlocking the wallet."""
     _validate(name)
-    if sys.platform == "darwin":
-        return bool(keychain_present(name))
-    if sys.platform != "linux":
+    if PLATFORM == "macos":
+        return keychain_present(name)
+    if PLATFORM != "linux":
         return False
     result = _run(["busctl", "--user", "--timeout=1s", "call", "org.freedesktop.secrets",
                    "/org/freedesktop/secrets", "org.freedesktop.Secret.Service",
                    "SearchItems", "a{ss}", "2", *_attributes(name)])
     # SearchItems returns two object-path arrays (unlocked, locked).
-    return bool(result and result.returncode == 0 and result.stdout.startswith("aoao ")
-                and '"/' in result.stdout)
+    if not result or result.returncode != 0:
+        return None
+    response = result.stdout.strip()
+    if response == "aoao 0 0":
+        return False
+    if response.startswith("aoao ") and '"/' in response:
+        return True
+    return None
+
+
+def has(name: str) -> bool:
+    return presence(name) is True
 
 
 def _mac_store(name, value):
@@ -92,10 +103,10 @@ def set(name: str, value: str) -> None:
     _validate(name)
     if not value or any(ch in value for ch in "\r\n\0"):
         raise ValueError("Expected a nonempty single-line credential")
-    if sys.platform == "linux":
+    if PLATFORM == "linux":
         result = _run([_TOOL, "store", "--label=Freefall " + name, *_attributes(name)], value)
         if result and result.returncode == 0:
             return
-    elif sys.platform == "darwin" and _mac_store(name, value):
+    elif PLATFORM == "macos" and _mac_store(name, value):
         return
     raise RuntimeError("Could not save the key. Check that your desktop wallet is unlocked.")

@@ -6,7 +6,7 @@ from freefall import secrets
 
 
 def test_wallet_transport(monkeypatch, capsys):
-    monkeypatch.setattr(secrets.sys, "platform", "linux")
+    monkeypatch.setattr(secrets, "PLATFORM", "linux")
     calls = []
     value = "fixture only"
 
@@ -27,7 +27,7 @@ def test_wallet_transport(monkeypatch, capsys):
 
 
 def test_wallet_errors_are_private(monkeypatch):
-    monkeypatch.setattr(secrets.sys, "platform", "linux")
+    monkeypatch.setattr(secrets, "PLATFORM", "linux")
     monkeypatch.setattr(secrets, "_run", lambda *a: None)
     assert not secrets.has("TEST_KEY")
     assert secrets.get("TEST_KEY") is None
@@ -39,7 +39,7 @@ def test_wallet_errors_are_private(monkeypatch):
 
 
 def test_mac_read(monkeypatch):
-    monkeypatch.setattr(secrets.sys, "platform", "darwin")
+    monkeypatch.setattr(secrets, "PLATFORM", "macos")
     def run(argv):
         assert argv[:2] == ["/usr/bin/security", "find-generic-password"]
         assert argv[-1] == "-w"

@@ -91,12 +91,7 @@ endif
 test-all: test-brain test-macos test-clients
 
 test-brain: venv
-ifeq ($(OS),Linux)
-	# The trusted-executable fixtures must start without group write access.
-	umask 077 && $(PY) -m pytest -p no:cacheprovider
-else
 	$(PY) -m pytest -p no:cacheprovider
-endif
 
 test-protocol: venv
 	$(PY) -m pytest -p no:cacheprovider tests/test_protocol_spec.py
