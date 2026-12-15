@@ -171,6 +171,33 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers: none.
 - Needs from Rodney: none new.
 
+### 2026-12-15 08:10 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: the UI control socket server (`clients/linux/src/control/ui.rs`, a submodule of
+  `control.rs` so the traits stay portable to non-Unix builds): `freefall-linux --serve-ui` and
+  `--fake --serve-ui`, Unix socket at `$XDG_RUNTIME_DIR/freefall/control.sock` (0700 dir, 0600
+  socket, `FREEFALL_UI_SOCKET` overrides for tests), newline-delimited JSON per
+  `protocol/ui-control.v1.json`. All methods are handled (hello, subscribe, status, doctor,
+  permissions.request, session.start/stop, ptt.down/up, live.start/stop, confirm.reply,
+  task.action, settings.get/set persisted under XDG config, secrets.has/set through
+  `secret-tool` with values never returned, apps.list), and events are bridged from the brain
+  (`say`, `label`, `task`, `ink`, `confirm.request`, `pointer.cue` from command targets,
+  `live.*` → `state`, plus `state`, `transcript`, `error`, `permission.needed`).
+  `--fake` runs a scripted session so the UI can be built without a screen or model.
+- Core extensions it needed (my lane): `BrainEvent::Ink` (the `ink.draw` payload was dropped),
+  `ConfirmHook` in `ClientConfig` (the UI answers confirmations instead of auto-deny), and
+  `Client::task_action` / `Client::stop`.
+- Also: `real_backends()` now asks each lane constructor and reports every missing seam in plain
+  words (no more "not built yet" placeholder); `main.rs` routes `--serve-ui`.
+- Test evidence: `cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux`:
+  10 passed. End-to-end smoke on greydesk in fake mode (real Unix socket, real binary):
+  `.sprint-evidence/ui-control-smoke.log` (hello, subscribe, status, apps.list, settings.get,
+  secrets.has/set/has, doctor, session.start, then state/say/label/pointer.cue/task/ink/
+  confirm.request events, confirm.reply, session.stop). No portal dialog was triggered.
+- Next: merge lanes as they land; wire `real_backends()` per seam; keep `make test-brain` and the
+  Rust workspace green.
+- Blockers: none.
+- Needs from Rodney: none new.
+
 ### 2026-12-15 08:11 MT — Grok — ui/linux
 - Done: `2f736a5` Linux UI in `ui/linux/**` and `docs/linux-port/UI.md`. Qt 6 (PySide6) tray, companion overlay, onboarding, settings, confirmations, tasks, and transcript. Talks only to the control socket. wlr-layer-shell when the compositor advertises it (KDE, wlroots). GNOME uses an always-on-top transparent window per monitor, because GNOME Shell has no layer-shell; a fullscreen window can cover that fallback. Built-in fake server matches `protocol/ui-control.v1.json` until `freefall-linux --fake --serve-ui` exists.
 - Testing evidence: `cd ui/linux && python3 -m pytest tests -q` → 14 passed (protocol client, secrets redacted and not stored, cue placement with 1-based display index, contrast, GNOME shell choice, layer-shell opcodes). `python3 -m freefall_ui --headless` → `headless: ok` against the fake (grants, push-to-talk, dry-run, drive confirmation, double-Esc, secret value absent from the trace). Screenshots of the tray menu, overlay, onboarding steps, and settings are on the PR, not in the repo. No `WAYLAND_DISPLAY` in this VM, so the live layer-shell present path is untested here; the always-on-top path is what the shots and the headless run use.
