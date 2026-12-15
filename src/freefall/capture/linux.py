@@ -39,6 +39,8 @@ def token(key, replacement=None):
 
 
 class Portal:
+    pending_loop = None
+
     def __init__(self, private):
         import gi
         gi.require_version("Gst", "1.0")
@@ -49,6 +51,11 @@ class Portal:
         self.glib = GLib
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         self.closed = False
+        # A portal crash need not close our bus connection or send Session.Closed.
+        # Subscribe before CreateSession so a replacement cannot inherit this grant.
+        self.bus.signal_subscribe("org.freedesktop.DBus", "org.freedesktop.DBus",
+                                  "NameOwnerChanged", "/org/freedesktop/DBus",
+                                  BUS, 0, self.owner_changed)
         self.pipes = []
         self.private = private
         var = GLib.Variant
@@ -76,8 +83,15 @@ class Portal:
         if not private and result.get("restore_token"):
             token(key, result["restore_token"])
 
+    def owner_changed(self, _conn, _sender, _path, _iface, _signal, params):
+        _, previous, _ = params.unpack()
+        if previous:  # Initial service activation has no previous owner.
+            self.on_close()
+
     def on_close(self, *_):
         self.closed = True
+        if self.pending_loop is not None:
+            self.pending_loop.quit()
 
     def request(self, method, signature, args, options):
         glib = self.glib
@@ -97,17 +111,21 @@ class Portal:
         timer = glib.timeout_source_new_seconds(60)
         timer.set_callback(lambda *_: loop.quit())
         timer.attach()
+        self.pending_loop = loop
         try:
             reply = self.bus.call_sync(BUS, PATH, CAST, method, glib.Variant(signature, (*args, options)),
                                        None, 0, 10000, None)
             if reply.unpack()[0] != path:
                 raise RuntimeError("Unexpected portal request path")
-            if not answer:
+            if not answer and not self.closed:
                 loop.run()
+            if self.closed:
+                raise RuntimeError("Screen sharing stopped")
             if not answer or answer[0][0]:
                 raise RuntimeError("Screen sharing denied, cancelled or timed out")
             return answer[0][1]
         finally:
+            self.pending_loop = None
             self.bus.signal_unsubscribe(sub)
             timer.destroy()
 
