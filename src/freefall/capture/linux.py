@@ -1,0 +1,279 @@
+"""ScreenCast worker shared with the Rust client.
+
+Run in isolated system Python to use distro Gio/GStreamer typelibs even
+when the brain runs in a different Python ABI. One session per source.
+stdin carries JSON requests, stdout a length line then JPEG bytes.
+"""
+import fcntl
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import uuid
+
+from PIL import Image
+
+BUS = "org.freedesktop.portal.Desktop"
+PATH = "/org/freedesktop/portal/desktop"
+CAST = "org.freedesktop.portal.ScreenCast"
+
+
+def token(key, replacement=None):
+    folder = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state") / "freefall"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = folder / "portal-tokens.json"
+    with (folder / ".portal.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        data = json.loads(path.read_text()) if path.exists() else {}
+        if replacement is None:
+            return data.get(key)
+        data[key] = replacement
+        with tempfile.NamedTemporaryFile(dir=folder, delete=False, mode="w") as tmp:
+            json.dump(data, tmp)
+        os.replace(tmp.name, path)
+
+
+class Portal:
+    def __init__(self, private):
+        import gi
+        gi.require_version("Gst", "1.0")
+        from gi.repository import Gio, GLib, Gst
+
+        Gst.init(None)
+        self.gst = Gst
+        self.gio = Gio
+        self.glib = GLib
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        self.closed = False
+        self.pipes = []
+        self.private = private
+        var = GLib.Variant
+        session = self.request("CreateSession", "(a{sv})", (), {
+            "session_handle_token": var("s", "ff" + uuid.uuid4().hex)
+        })
+        self.handle = session["session_handle"]
+        self.bus.signal_subscribe(BUS, "org.freedesktop.portal.Session", "Closed",
+                                  self.handle, None, 0, self.on_close)
+        key = "screencast-window" if private else "screencast-monitor"
+        options = {"types": var("u", 2 if private else 1), "multiple": var("b", not private),
+                   "persist_mode": var("u", 2)}
+        restore = token(key)
+        if restore:
+            options["restore_token"] = var("s", restore)
+        self.request("SelectSources", "(oa{sv})", (self.handle,), options)
+        result = self.request("Start", "(osa{sv})", (self.handle, ""), {})
+        self.streams = result["streams"]
+        if not self.streams or (private and len(self.streams) != 1):
+            raise RuntimeError("Select one window or the requested monitors")
+        if any(p.get("source_type") != (2 if private else 1) for _, p in self.streams):
+            raise RuntimeError("Portal did not verify the requested source type")
+        if result.get("restore_token"):
+            token(key, result["restore_token"])
+
+    def on_close(self, *_):
+        self.closed = True
+
+    def request(self, method, signature, args, options):
+        glib = self.glib
+        tag = "ff" + uuid.uuid4().hex
+        options["handle_token"] = glib.Variant("s", tag)
+        sender = self.bus.get_unique_name()[1:].replace(".", "_")
+        path = f"{PATH}/request/{sender}/{tag}"
+        loop = glib.MainLoop()
+        answer = []
+
+        def response(_conn, _sender, _path, _iface, _signal, params):
+            answer.append(params.unpack())
+            loop.quit()
+
+        sub = self.bus.signal_subscribe(BUS, "org.freedesktop.portal.Request", "Response",
+                                        path, None, 0, response)
+        timer = glib.timeout_source_new_seconds(60)
+        timer.set_callback(lambda *_: loop.quit())
+        timer.attach()
+        try:
+            reply = self.bus.call_sync(BUS, PATH, CAST, method, glib.Variant(signature, (*args, options)),
+                                       None, 0, 10000, None)
+            if reply.unpack()[0] != path:
+                raise RuntimeError("Unexpected portal request path")
+            if not answer:
+                loop.run()
+            if not answer or answer[0][0]:
+                raise RuntimeError("Screen sharing denied, cancelled or timed out")
+            return answer[0][1]
+        finally:
+            self.bus.signal_unsubscribe(sub)
+            timer.destroy()
+
+    def connect(self, node):
+        reply, fds = self.bus.call_with_unix_fd_list_sync(
+            BUS, PATH, CAST, "OpenPipeWireRemote", self.glib.Variant("(oa{sv})", (self.handle, {})),
+            None, 0, 10000, None, None)
+        fd = fds.get(reply.unpack()[0])
+        gst = self.gst
+        pipe = gst.parse_launch(f"pipewiresrc fd={fd} path={int(node)} do-timestamp=true ! "
+                                "videoconvert ! video/x-raw,format=RGB ! "
+                                "appsink name=frames sync=false max-buffers=1 drop=true")
+        self.pipes.append((pipe, fd))
+        pipe.set_state(gst.State.PLAYING)
+
+    def alive(self):
+        context = self.glib.MainContext.default()
+        while context.pending():
+            context.iteration(False)
+        for pipe, _ in self.pipes:
+            flags = self.gst.MessageType
+            if self.closed or pipe.get_bus().pop_filtered(flags.ERROR | flags.EOS):
+                raise RuntimeError("Screen sharing stopped")
+
+    def grab(self, request):
+        tiles = validate(self.streams, request)
+        if not self.pipes:
+            for node, _ in self.streams:
+                self.connect(node)
+        self.alive()
+        images = []
+        for pipe, _ in self.pipes:
+            sample = pipe.get_by_name("frames").emit("try-pull-sample", 5 * self.gst.SECOND)
+            if sample is None:
+                raise RuntimeError("No PipeWire frame. Check screen sharing and the selected source.")
+            caps = sample.get_caps().get_structure(0)
+            size = caps.get_value("width"), caps.get_value("height")
+            buf = sample.get_buffer()
+            images.append(Image.frombytes("RGB", size, buf.extract_dup(0, buf.get_size()),
+                                          "raw", "RGB", (size[0] * 3 + 3) & ~3))
+        self.alive()
+        return compose(request["region"], tiles, images)
+
+    def close(self):
+        for pipe, fd in self.pipes:
+            pipe.set_state(self.gst.State.NULL)
+            os.close(fd)
+        self.bus.call_sync(BUS, self.handle, "org.freedesktop.portal.Session", "Close",
+                           None, None, 0, 2000, None)
+
+
+def validate(streams, request):
+    tiles = []
+    for _, props in streams:
+        # KDE can expose the entire desktop as one positionless stream.
+        desktop = request.get("desktop", request["region"] if "region" in request else None)
+        if ("pid" not in request and len(streams) == 1 and desktop
+                and list(props.get("size", ())) == desktop[2:]
+                and list(props.get("position", desktop[:2])) == desktop[:2]):
+            return [desktop]
+        if "position" not in props or "size" not in props:
+            raise RuntimeError("Portal did not provide logical source geometry")
+        rect = [*props["position"], *props["size"]]
+        if request.get("pid") is not None:
+            # Never infer identity from a title, dimensions or picker success.
+            if props.get("pid") != request["pid"] or rect not in request["keep"]:
+                raise RuntimeError("Portal cannot verify the selected window's process and bounds")
+        tiles.append(rect)
+    if not request.get("pid") and not all(r in tiles for r in request["required"]):
+        raise RuntimeError("Select all requested monitors in the screen sharing dialog")
+    return tiles
+
+
+def compose(region, tiles, images):
+    x, y, width, height = region
+    canvas = Image.new("RGB", (width, height))
+    for (left, top, w, h), image in zip(tiles, images, strict=True):
+        if image.size != (w, h):
+            image = image.resize((w, h), Image.Resampling.BILINEAR)
+        canvas.paste(image, (left - x, top - y))
+    return canvas
+
+
+def worker():
+    portal = None
+    try:
+        for line in sys.stdin.buffer:
+            request = json.loads(line)
+            private = "pid" in request
+            if portal is None:
+                portal = Portal(private)
+            if private != portal.private:
+                raise RuntimeError("Capture scope changed")
+            buf = io.BytesIO()
+            portal.grab(request).save(buf, "JPEG", quality=85)
+            print(buf.tell(), flush=True)
+            sys.stdout.buffer.write(buf.getbuffer())
+            sys.stdout.buffer.flush()
+    except Exception as exc:
+        print("error " + (str(exc) if type(exc) is RuntimeError else
+                          "Check the ScreenCast portal, python3-gi, Pillow and GStreamer PipeWire plugins"),
+              flush=True)
+    finally:
+        if portal:
+            portal.close()
+
+
+if __name__ == "__main__":
+    worker()
+    sys.exit()
+
+
+class WaylandBackend:
+    name = "portal-pipewire"
+
+    def __init__(self):
+        self.process = None
+        self.lock = threading.Lock()
+
+    def close(self):
+        if self.process:
+            self.process.stdin.close()
+            try:
+                self.process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                self.process.wait()
+            self.process.stdout.close()
+            self.process = None
+
+    def grab(self, display, max_edge):
+        from .backends import CaptureError
+        from .gate import downscale
+
+        rect = list(map(int, (display.x, display.y, display.width_pt, display.height_pt)))
+        with self.lock:
+            try:
+                if self.process is None:
+                    self.process = subprocess.Popen(
+                        ["/usr/bin/python3", "-I", __file__], stdin=subprocess.PIPE,
+                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                from .displays_linux import layout
+                rows = layout()
+                x, y = min(r[0] for r in rows), min(r[1] for r in rows)
+                desktop = [x, y, max(r[0]+r[2] for r in rows)-x, max(r[1]+r[3] for r in rows)-y]
+                payload = json.dumps({"region": rect, "required": [rect], "desktop": desktop})
+                self.process.stdin.write((payload + "\n").encode())
+                self.process.stdin.flush()
+                out = self.process.stdout
+                line = out.readline().decode().strip()
+                if not line.isdecimal() or int(line) > 128 << 20:
+                    raise CaptureError(line or "ScreenCast worker stopped. Check system Python and Pillow.")
+                return downscale(Image.open(io.BytesIO(out.read(int(line)))).convert("RGB"), max_edge)
+            except (OSError, ValueError, CaptureError) as exc:
+                self.close()
+                raise CaptureError(str(exc)) from exc
+
+
+def make_linux_backend(prefer="auto", exclude_bundle_ids=None):
+    from .backends import CaptureError, MSSBackend
+    from .displays_linux import wayland
+
+    if exclude_bundle_ids:
+        raise CaptureError("Linux cannot exclude apps from screen capture")
+    if wayland():
+        if prefer not in ("auto", "portal"):
+            raise CaptureError("Wayland needs portal screen sharing. Use auto.")
+        return WaylandBackend()
+    if prefer not in ("auto", "mss") or not os.getenv("DISPLAY"):
+        raise CaptureError("X11 capture needs DISPLAY and the mss backend")
+    return MSSBackend()

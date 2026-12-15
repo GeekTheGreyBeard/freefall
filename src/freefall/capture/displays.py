@@ -47,6 +47,10 @@ def _cursor_position_quartz() -> tuple[float, float]:
 
 
 def list_displays() -> list[DisplayGeometry]:
+    if sys.platform.startswith("linux"):
+        from . import displays_linux
+
+        return displays_linux.list_displays()
     if sys.platform == "win32":
         from .displays_win import list_displays as _win_list
 
@@ -55,6 +59,10 @@ def list_displays() -> list[DisplayGeometry]:
 
 
 def cursor_position() -> tuple[float, float]:
+    if sys.platform.startswith("linux"):
+        from . import displays_linux
+
+        return displays_linux.cursor_position()
     if sys.platform == "win32":
         from .displays_win import cursor_position as _win_cursor
 

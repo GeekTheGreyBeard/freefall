@@ -131,6 +131,10 @@ class MSSBackend:
 
 
 def make_backend(prefer: str = "auto", exclude_bundle_ids: list[str] | None = None):
+    if sys.platform.startswith("linux"):
+        from .linux import make_linux_backend
+
+        return make_linux_backend(prefer, exclude_bundle_ids)
     errors = []
     if sys.platform == "win32":
         if exclude_bundle_ids:
