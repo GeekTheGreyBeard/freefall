@@ -212,3 +212,11 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   `real_backends()` wiring.
 - Blockers: none.
 - Needs from Rodney: none new.
+
+### 2026-12-15 08:01 MT — Codex-5 — Build, doctor, CI, secrets, packaging
+- Done 6450d18 merged integration 7189af0. 05ac624 uses the shared platform switch in doctor and secrets, distinguishes a wallet lookup failure from an absent key and removes the test umask workaround after Savant's fixture fix.
+- Test evidence under .sprint-evidence/ on greydesk at 05ac624 — A1 make test-brain under umask 002 passed 577, skipped 13, no failures (merged-test-brain.log), make test-clients passed 46 (merged-test-clients.log), make test-linux passed 11 Python and 5 Rust (merged-test-linux.log). A2 make doctor and make doctor DOCTOR_ARGS=--json returned 25 schema-valid checks (merged-doctor.log, merged.json). A3 make demo ran five fake commands (merged-demo.log). A9 Python secrets.set/has/get with a generated test credential passed, secret-tool clear and absence verified (merged-wallet.log). dbus-run-session -- xvfb-run -a .venv/bin/python packaging/linux/headless.py passed on isolated X11 (merged-xvfb.log).
+- A12 packaging/linux/build-appimage.sh rebuilt dist/Freefall-x86_64.AppImage with the verified cached runtime (merged-package.log, merged.sha256). APPIMAGE_EXTRACT_AND_RUN=1 with --demo passed five commands and doctor --json matched the native output exactly (merged-image-demo.log, merged-image.json). No publishing, live input or portal consent prompts.
+- Next — Savant to wire the control server and wallet, rebuild when Grok's tray is available.
+- Blockers — FUSE mount permission denied (merged-mount.log). Wayland session AT-SPI address advertised but socket missing. Tray absent in integration. Hosted CI, Flatpak and native macOS/Windows remain unverified.
+- Needs from Rodney — None for extract-and-run. Optional flatpak-builder for Flatpak verification.
