@@ -205,3 +205,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next — Repeat native Wayland checks with isolated runtime and session bus.
 - Blockers — Desktop AT-SPI socket remains absent.
 - Needs from Rodney — Desktop accessibility recovery as previously noted.
+
+### 2026-12-15 08:02 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
+- Done (a185ad4) — Shared bounded registration wait. A5 backend and core element table passed on greydesk native KDE Wayland with a private session bus and runtime. Kate forks, so the read-only probe used the Kate PID verified against that private runtime.
+- Test evidence — cargo test --locked --manifest-path clients/Cargo.toml (48 passed, .sprint-evidence/final-workspace.log), clients/linux/fixtures/test-atspi.sh (2 passed, .sprint-evidence/final-xvfb.log). Under dbus-run-session, freefall-linux lib tests qt_read_only with FREEFALL_QT_PID and gtk_fixture --ignored --nocapture returned Kate 60, Dolphin 24, GTK 3, no protected subtree, stale action refused (.sprint-evidence/native-verified.log). No portal consent requested.
+- Next — Savant wires real_backends and checks the session path. Codex-5 can run the fixture script in CI.
+- Blockers — Normal desktop bus_0 socket remains missing. GNOME and ax-value fallback unverified live. Python coordinate-only chain stays disabled without a bound target.
+- Needs from Rodney — Fresh login or user accessibility service restart when convenient for existing desktop apps.
