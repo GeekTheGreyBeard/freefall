@@ -3,7 +3,7 @@
     open <app or folder>       -> open "<name>"
     scroll up|down [N]         -> scroll X Y 0 DY   (N notches of 3 lines, default 3)
     next tab | previous tab    -> press control+tab | press control+shift+tab
-    zoom in | zoom out         -> press cmd+= | press cmd+-
+    zoom in | zoom out         -> press <cmd|ctrl>+= | press <cmd|ctrl>+-
     press <key chord>          -> press <chord>
     click | double click | right click   -> at the pointer
     type <text>                -> type "<text>"
@@ -25,6 +25,7 @@ from dataclasses import dataclass
 
 from .act.keys import parse_combo
 from .commands import MAX_TYPE_CHARS, quote
+from .platform import primary_modifier
 
 REPEAT_WINDOW_S = 15.0
 NOTCH_PX = 120  # one scroll notch: 3 lines of 40 px in screenshot space
@@ -149,7 +150,7 @@ def match(text: str, *, last_scroll: tuple[float, int, int] | None = None, now: 
 
     m = _ZOOM.match(low)
     if m:
-        return Intent("press", keys=("cmd", "=") if m.group(1) == "in" else ("cmd", "-"))
+        return Intent("press", keys=(primary_modifier(), "=") if m.group(1) == "in" else (primary_modifier(), "-"))
 
     if verb == "press" and rest:
         chord = re.sub(r"^(the\s+)", "", rest, flags=re.I)

@@ -16,7 +16,10 @@ from freefall.safety import gate
 @pytest.fixture(autouse=True)
 def windows_platform(monkeypatch):
     for module in (keys, gate, prompt, backends):
-        monkeypatch.setattr(module, "sys", SimpleNamespace(platform="win32"))
+        if hasattr(module, "PLATFORM"):
+            monkeypatch.setattr(module, "PLATFORM", "windows")
+        else:  # lanes still migrating to freefall.platform
+            monkeypatch.setattr(module, "sys", SimpleNamespace(platform="win32"))
 
 
 @pytest.mark.parametrize("combo", ["shift+delete", "rightshift+del", "shift+forwarddelete", "ctrl+shift+delete"])
@@ -88,6 +91,7 @@ def test_cli_dry_run_on_secondary_monitor(monkeypatch, tmp_path, capsys):
         return SimpleNamespace(size=(1280, 720), bgra=bytes(1280 * 720 * 4))
 
     monkeypatch.setattr(cli, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(cli, "PLATFORM", "windows")
     monkeypatch.setattr(displays, "list_displays", lambda: [display])
     monkeypatch.setattr(displays, "cursor_position", lambda: (-100, 100))
     monkeypatch.setattr(mss, "MSS", lambda: nullcontext(SimpleNamespace(grab=grab)))
@@ -106,6 +110,7 @@ def test_windows_cannot_disable_live_hooks(monkeypatch, capsys):
     from freefall import cli
 
     monkeypatch.setattr(cli, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(cli, "PLATFORM", "windows")
     monkeypatch.setattr(cli, "_run_async", lambda *_: pytest.fail("unexpected live input"))
     assert cli.main(["run", "--live", "--yes-live", "--provider", "ollama:test", "--no-tap"]) == 2
     assert "requires the Esc" in capsys.readouterr().out

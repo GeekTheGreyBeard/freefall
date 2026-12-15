@@ -150,3 +150,23 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   `--serve-ui` / `--fake --serve-ui` control socket server.
 - Blockers: none.
 - Needs from Rodney: none new.
+
+### 2026-12-15 08:20 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: `src/freefall/platform.py` (PLATFORM, primary_modifier, unit, os_label, desktop_label) and
+  every `sys.platform` branch in my lane moved onto it: `brain/prompt.py` (new Linux planner prompt),
+  `live/agent.py`, `providers/gemini_computer_use.py`, `safety/gate.py` (Linux deny text for
+  shutdown/disk commands, confirm combos for ctrl+alt+del, super+L, ctrl+alt+F1..F12,
+  ctrl+alt+backspace, shift+delete, Linux safe combos), `server/__init__.py`, `mcp/__init__.py`,
+  `instant.py` (zoom shortcut) and the non-doctor branches of `cli.py` (display unit, AX chain,
+  `--no-tap`, bench live, `ss -ltnp` port hint). `types.py` had no platform branch. Doctor
+  functions are left to Codex-5.
+- Also: existing cross-platform tests updated to the new Linux semantics (`test_gemini_providers`,
+  `test_protocol_spec`, `test_server`, `test_safety_tasks_capture`, `test_instant`,
+  `test_coordinates`, `test_windows_policy`) and the ChatGPT test fixture made umask-002 safe
+  (group-writable temp dirs were untrusted on this machine). New `tests/test_platform.py`.
+- Test evidence: `.venv` (uv, Python 3.12.13) + `pytest -p no:cacheprovider` on greydesk:
+  **566 passed, 13 skipped**; `cargo test --locked --manifest-path clients/Cargo.toml`: all suites ok.
+- Next: `--serve-ui` / `--fake --serve-ui` control socket per `protocol/ui-control.v1.json`, then
+  `real_backends()` wiring.
+- Blockers: none.
+- Needs from Rodney: none new.

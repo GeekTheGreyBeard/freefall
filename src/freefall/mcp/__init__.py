@@ -4,7 +4,6 @@ import asyncio
 import hmac
 import json
 import os
-import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -16,6 +15,7 @@ from starlette.responses import Response
 from pydantic import BaseModel, Field
 
 from ..config import load_config
+from ..platform import PLATFORM
 from ..server import Session, socket_path
 
 Mode = Literal["dry-run", "background", "drive", "guide"]
@@ -78,7 +78,7 @@ class Bridge:
     async def call(self, op, **args):
         path = socket_path(int(os.getenv("FREEFALL_PORT", "8765")))
         conn = None
-        if sys.platform == "win32":
+        if PLATFORM == "windows":
             conn = await self._open_windows(path)
         else:
             try:
