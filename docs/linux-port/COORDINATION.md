@@ -214,3 +214,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Locked Cargo workspace passed 47, two ignored (workspace6.log). Both passed separately, including X11 private capture under isolated XDG_RUNTIME_DIR, dbus-run-session and Xvfb (x116.log).
 - Next and blockers for A4 are KDE private window PID, geometry and closure verification. Integration still has a stub list_windows. No DONE marker.
 - Needs from Rodney — select only Freefall Capture Fixture during a coordinated KDE window picker run. No new packages.
+
+### 2026-12-15 08:08 MT — Codex-1 — Screen capture
+- Done 2688bf6. Fetched and merged origin/linux/integration, already current at 7189af0. Rust passes process start ticks to the ScreenCast worker. Private capture checks the target before consent, during pending requests, while waiting for buffers and before JPEG delivery. Exited but unreaped processes are refused.
+- A4 evidence under capture/.sprint-evidence/. Default Rust monitor test restored two 4080x2160 JPEGs (monitor8.log). Real pipewiresrc loaded libpipewire 1.6.2, delivered after six seconds and stopped after Close (disconnect7.log). Python capture and safety 39 passed, live window picker skipped (python8.log). Stalled real monitor refused 58 ms after Close. Isolated GLib test stopped a simulated picker on real child exit.
+- Locked Cargo workspace 47 passed, two ignored (workspace8.log). Both passed separately including private X11 fixture under isolated XDG_RUNTIME_DIR, dbus-run-session and Xvfb (x118.log). No new picker triggered.
+- Next and blockers for A4 — integrated list_windows still returns no windows. Verify selected KDE window PID, bounds and close behavior with the live fixture. No DONE marker.
+- Needs from Rodney — select only Freefall Capture Fixture during a coordinated KDE picker run. No packages needed.
