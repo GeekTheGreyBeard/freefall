@@ -53,6 +53,10 @@ impl X11 {
         })
     }
 
+    pub fn keymap(&self) -> Result<[u8; 32], Error> {
+        Ok(self.conn.query_keymap()?.reply()?.keys)
+    }
+
     pub fn poll(&self) -> Result<Option<bool>, Error> {
         while let Some(ev) = self.conn.poll_for_event()? {
             let (source, escape) = match ev {
@@ -176,6 +180,12 @@ mod tests {
         assert!(server.0.try_wait().unwrap().is_none());
         assert_ne!(std::env::var("DISPLAY").ok().as_ref(), Some(&display));
         let mut sender = X11::connect(Some(&display), false).unwrap();
+        sender.send(Action::Key(29, true)).unwrap();
+        let guard = Source::X11(Box::new(X11::connect(Some(&display), true).unwrap()));
+        assert!(guard.check_modifiers(&[]).is_err());
+        assert!(guard.check_modifiers(&[Action::Key(29, false)]).is_ok());
+        sender.send(Action::Key(29, false)).unwrap();
+        assert!(guard.check_modifiers(&[]).is_ok());
         let mut listener = X11::connect(Some(&display), true).unwrap();
         // Only this private test listener treats XTest as a second, human keyboard.
         listener.synthetic.clear();

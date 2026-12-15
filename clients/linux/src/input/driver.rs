@@ -206,6 +206,11 @@ impl Driver {
             let mut l = live.lock().unwrap();
             l.poll();
             l.state.check()?;
+            if let (Some(source), Some(device)) = (&l.source, &l.device) {
+                if !device.releases.contains(&a) {
+                    source.check_modifiers(&device.releases)?;
+                }
+            }
             l.device.as_mut().ok_or("Input session ended")?.emit(a)
         };
         let symbols = live

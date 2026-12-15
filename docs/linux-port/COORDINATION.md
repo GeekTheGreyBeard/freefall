@@ -212,3 +212,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next: check portal consent activity and cancellation during setup, rerun fixtures.
 - Blockers: physical A6/A7 and integrated session wiring remain outstanding. No KDE consent prompt.
 - Needs from Rodney: supervised KDE fixture and physical input checks.
+
+### 2026-12-15 08:01 MT — Codex-2 — Input injection and interrupt
+- Done: 1d0ba40 bounds initial RemoteDesktop creation, waits out consent activity, cancels on continued input and releases devices synchronously.
+- Test evidence: cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux -- --nocapture passed 13 with 2 opt-in probes. Simulated cancellation and release took 4.13 ms. /usr/bin/python3 tests/test_linux_input_portal.py passed private grant and denial. .venv/bin/python -m pytest tests/test_act.py tests/test_linux_input.py -ra passed 19. Logs under .sprint-evidence/consent-{rust,portal,python}.log.
+- Next: check held modifiers and rerun isolated tests.
+- Blockers: A6/A7 physical verification pending. No KDE dialog.
+- Needs from Rodney: supervised fixture and physical input checks.

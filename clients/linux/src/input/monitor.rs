@@ -61,6 +61,38 @@ impl Source {
         }
         Ok(Self::Evdev(devices))
     }
+    // A modifier held before startup produces no press edge. Check the
+    // current state too, so plain text cannot become a desktop shortcut.
+    pub(super) fn check_modifiers(&self, releases: &[super::Action]) -> Result<(), String> {
+        const MODS: [u16; 8] = [29, 42, 54, 56, 97, 100, 125, 126];
+        let held = match self {
+            Self::Evdev(devices) => {
+                let mut held = false;
+                for dev in devices {
+                    if dev.supported_keys().is_none() {
+                        continue;
+                    }
+                    let keys = dev.get_key_state().map_err(|_| "Cannot check held keys")?;
+                    held |= MODS.iter().any(|&k| keys.contains(KeyCode(k)));
+                }
+                held
+            }
+            Self::X11(x) => {
+                let keys = x.keymap().map_err(|_| "Cannot check X11 held keys")?;
+                MODS.iter().any(|&k| {
+                    let code = usize::from(k) + 8;
+                    keys[code / 8] & (1 << (code % 8)) != 0
+                        && !releases.contains(&super::Action::Key(k, false))
+                })
+            }
+        };
+        if held {
+            Err("Paused until you release the modifier keys".into())
+        } else {
+            Ok(())
+        }
+    }
+
     pub fn drain(&mut self, mut event: impl FnMut(bool)) -> Result<(), String> {
         match self {
             Self::X11(x) => {
