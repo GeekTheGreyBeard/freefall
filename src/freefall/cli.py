@@ -12,6 +12,7 @@ from pathlib import Path
 
 from . import __version__
 from .config import Config, ConfigError, load_config, split_spec
+from .platform import PLATFORM, unit as display_unit
 
 DEFAULT_PING_MODELS = {
     "openai": "openai:gpt-6-luna",
@@ -502,7 +503,7 @@ async def _run_async(args, cfg: Config) -> int:
         backend, display, clock, ring, fps=cfg.fps, max_edge=cfg.max_edge, jpeg_quality=cfg.jpeg_quality,
         gate=ChangeGate(cfg.change_threshold, cfg.heartbeat_s),
     )
-    unit = "px" if sys.platform == "win32" else "pt"
+    unit = display_unit()
     out(f"capture: {backend.name} display {display.display_id} {display.width_pt:.0f}x{display.height_pt:.0f} {unit} "
         f"@{display.scale:g}x, <= {cfg.max_edge} px, {cfg.fps:g} fps max, change-gated")
     capturer.start()
@@ -514,12 +515,21 @@ async def _run_async(args, cfg: Config) -> int:
                       confirm=terminal_confirm, live=live,
                       confirmations=cfg.confirmations and not getattr(args, "no_confirm", False))
     tasks = TaskStore(Path(cfg.data_dir) / "tasks.sqlite", session=tele.session_id)
-    from .act.ax import element_chain
+    ax_chain = None
+    if PLATFORM == "macos":
+        from .act.ax import element_chain
+        ax_chain = element_chain
+    elif PLATFORM == "linux":
+        try:
+            from .act.atspi import element_chain as atspi_chain
+        except ImportError:
+            atspi_chain = None
+        ax_chain = atspi_chain
 
     brain = Brain(
         provider=provider, decider=decider, ring=ring, executor=executor, gate=gate, clock=clock,
         telemetry=tele, tasks=tasks, killswitch=killswitch, printer=out, cursor=cursor_position,
-        ax_chain=None if sys.platform == "win32" else element_chain,
+        ax_chain=ax_chain,
         config=BrainConfig(max_turns=cfg.max_turns, max_seconds=cfg.max_seconds, max_tokens=cfg.max_tokens,
                            frames_per_turn=cfg.frames_per_turn, app_response_timeout_s=cfg.app_response_timeout_s,
                            coordinate_space=cfg.coordinate_space,
@@ -655,7 +665,7 @@ def cmd_run(args) -> int:
             print(f"refusing --live: {cfg.provider} is a scripted model that does not look at the screen, "
                   "so it runs in dry-run only. Pick a real model for --live.")
             return 2
-        if sys.platform == "win32" and args.no_tap:
+        if PLATFORM == "windows" and args.no_tap:
             print("Windows live input requires the Esc and user-input hooks. Remove --no-tap.")
             return 2
         cfg.dry_run = False
@@ -735,7 +745,7 @@ def cmd_replay(args) -> int:
 
 # ----------------------------------------------------------------------- bench
 def cmd_bench(args) -> int:
-    if args.target == "live" and sys.platform == "win32":
+    if args.target == "live" and PLATFORM != "macos":
         print("bench live requires the macOS app", file=sys.stderr)
         return 2
     if args.target == "live":
@@ -929,7 +939,8 @@ def cmd_serve(args):
     except OSError as exc:
         # 48 on macOS, 98 on Linux; Windows sockets report WSAEADDRINUSE (10048).
         if exc.errno in (errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", None)):
-            check = f"netstat -ano | findstr :{args.port}" if sys.platform == "win32" else f"lsof -i :{args.port}"
+            check = {"windows": f"netstat -ano | findstr :{args.port}",
+                     "linux": f"ss -ltnp 'sport = :{args.port}'"}.get(PLATFORM, f"lsof -i :{args.port}")
             print(f"error: port {args.port} is already in use. Another brain may be running "
                   f"(check with: {check}), or pass --port.", file=sys.stderr)
             return 2
