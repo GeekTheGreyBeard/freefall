@@ -139,3 +139,58 @@ def test_disconnect_during_sample_discards_frame():
         with pytest.raises(RuntimeError, match="stopped"):
             portal.grab({"region": [0, 0, 1, 1]})
     assert pipe.get_by_name.return_value.emit.call_count == 1
+
+
+@pytest.mark.parametrize("private", [True, False])
+def test_only_monitor_grants_are_restored_and_rotated(monkeypatch, private):
+    from unittest.mock import Mock, call
+
+    gi = Mock()
+    gi.repository.GLib.Variant.side_effect = lambda kind, value: value
+    monkeypatch.setitem(sys.modules, "gi", gi)
+    monkeypatch.setitem(sys.modules, "gi.repository", gi.repository)
+    token = Mock(return_value="old")
+    monkeypatch.setattr(linux, "token", token)
+    request = Mock(side_effect=[
+        {"session_handle": "/session"}, {},
+        {"streams": [(7, {"source_type": 2 if private else 1})], "restore_token": "new"},
+    ])
+    monkeypatch.setattr(linux.Portal, "request", request)
+    linux.Portal(private)
+    options = request.call_args_list[1].args[-1]
+    if private:
+        token.assert_not_called()
+        assert options == {"types": 2, "multiple": False, "persist_mode": 0}
+    else:
+        assert options["restore_token"] == "old" and options["persist_mode"] == 2
+        assert token.call_args_list == [call("screencast-monitor"), call("screencast-monitor", "new")]
+
+
+def test_closed_before_first_frame_never_connects():
+    from unittest.mock import Mock
+
+    portal = linux.Portal.__new__(linux.Portal)
+    portal.glib = Mock()
+    portal.glib.MainContext.default.return_value.pending.return_value = False
+    portal.streams = [(7, {"size": (1, 1)})]
+    portal.pipes = []
+    portal.connect = Mock()
+    portal.on_close()
+    with pytest.raises(RuntimeError, match="stopped"):
+        portal.grab({"region": [0, 0, 1, 1]})
+    portal.connect.assert_not_called()
+
+
+def test_closure_during_encoding_withholds_jpeg(monkeypatch, capsys):
+    import io
+    from unittest.mock import Mock
+
+    portal = Mock()
+    portal.private = True
+    portal.grab.return_value = Image.new("RGB", (1, 1))
+    portal.alive.side_effect = RuntimeError("Screen sharing stopped")
+    monkeypatch.setattr(linux, "Portal", lambda private: portal)
+    monkeypatch.setattr(sys, "stdin", Mock(buffer=io.BytesIO(b'{"pid": 42}\n')))
+    linux.worker()
+    assert capsys.readouterr().out == "error Screen sharing stopped\n"
+    portal.close.assert_called_once()

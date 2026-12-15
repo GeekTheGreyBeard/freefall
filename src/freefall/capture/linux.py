@@ -57,10 +57,12 @@ class Portal:
         self.handle = session["session_handle"]
         self.bus.signal_subscribe(BUS, "org.freedesktop.portal.Session", "Closed",
                                   self.handle, None, 0, self.on_close)
-        key = "screencast-window" if private else "screencast-monitor"
+        # A window belongs to one app instance. Never restore a selection
+        # from another binding or persist one before verifying its owner.
+        key = "screencast-monitor"
         options = {"types": var("u", 2 if private else 1), "multiple": var("b", not private),
-                   "persist_mode": var("u", 2)}
-        restore = token(key)
+                   "persist_mode": var("u", 0 if private else 2)}
+        restore = None if private else token(key)
         if restore:
             options["restore_token"] = var("s", restore)
         self.request("SelectSources", "(oa{sv})", (self.handle,), options)
@@ -70,7 +72,7 @@ class Portal:
             raise RuntimeError("Select one window or the requested monitors")
         if any(p.get("source_type") != (2 if private else 1) for _, p in self.streams):
             raise RuntimeError("Portal did not verify the requested source type")
-        if result.get("restore_token"):
+        if not private and result.get("restore_token"):
             token(key, result["restore_token"])
 
     def on_close(self, *_):
@@ -127,15 +129,18 @@ class Portal:
         context = self.glib.MainContext.default()
         while context.pending():
             context.iteration(False)
+        if self.closed:
+            raise RuntimeError("Screen sharing stopped")
         for pipe, _ in self.pipes:
             flags = self.gst.MessageType
-            if self.closed or pipe.get_bus().pop_filtered(flags.ERROR | flags.EOS):
+            if pipe.get_bus().pop_filtered(flags.ERROR | flags.EOS):
                 self.closed = True
                 raise RuntimeError("Screen sharing stopped")
 
     def grab(self, request):
         tiles = validate(self.streams, request)
         if not self.pipes:
+            self.alive()
             for node, _ in self.streams:
                 self.connect(node)
         self.alive()
@@ -214,6 +219,8 @@ def worker():
                 raise RuntimeError("Capture scope changed")
             buf = io.BytesIO()
             portal.grab(request).save(buf, "JPEG", quality=85)
+            # Session closure can arrive during composition or JPEG encoding.
+            portal.alive()
             print(buf.tell(), flush=True)
             sys.stdout.buffer.write(buf.getbuffer())
             sys.stdout.buffer.flush()
