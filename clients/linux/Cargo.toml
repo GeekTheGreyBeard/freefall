@@ -20,7 +20,12 @@ serde_json.workspace = true
 # x11rb (X11, XComposite, XTest), zbus (AT-SPI and the xdg-desktop-portal over D-Bus),
 # and a PipeWire binding for the ScreenCast stream.
 
+[features]
+default = ["portal-pipewire"]
+portal-pipewire = []
+
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = "=5.12.0"
-x11rb = "=0.13.2"
+x11rb = { version = "=0.13.2", features = ["composite", "shm", "res"] }
 tempfile = "=3.27.0"
+jpeg-encoder = "=0.6.1"

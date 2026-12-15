@@ -132,6 +132,7 @@ Add entries at the bottom only. Never edit or delete earlier entries. Format:
 Needs from Rodney. Commit status entries on your own branch with your work; Savant carries them into integration.
 
 
+
 ### 2026-12-15 — Tony — coordination
 - Forked to GeekTheGreyBeard/freefall, wrote PLAN.md and this file on `main`, created lane branches
   `linux/integration linux/capture linux/input linux/a11y linux/voice linux/build linux/ui`.
@@ -157,6 +158,12 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next — Doctor and packaging.
 - Blockers — None.
 - Needs from Rodney — None.
+
+### 2026-12-15 07:49 MT — Codex-1 — Screen capture
+- Done f36c489. Python stand-alone Linux capture, logical layout and shared Gio/GStreamer worker. Minimal Linux selectors in shared capture/backends.py and displays.py.
+- Evidence in .sprint-evidence/ on capture worktree. .venv/bin/python -m pytest tests/test_linux_capture.py (4 passed, python.log), xvfb-run mss grab (512x410, mss.log), bash .sprint-evidence/run (portal.log). Triggered KDE monitor consent around 07:48 MT. KScreen four monitors, portal one 4080x2160 stream without position. Initial geometry refusal fixed. Restored in 0.04s without second prompt and grabbed 4080x2160. Isolated XDG state, no tokens or desktop images committed.
+- Next Rust adapter, X11 and private checks. Blockers: private source identity needs compositor verification.
+- Needs from Rodney: libpipewire-0.3-dev and libspa-0.2-dev absent for native bindings. Installed system Python Gio, Gst with pipewiresrc and Pillow suffice for the feature-backed worker.
 
 ### 2026-12-15 07:50 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
 - Done: first-hour contracts on `linux/integration`: `clients/linux/src/control.rs` defines
@@ -201,6 +208,12 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers — Normal FUSE mount denied (launch.log), extraction works. Tray not present yet. No flatpak-builder for sandbox testing.
 - Needs from Rodney — Optional flatpak-builder for local Flatpak verification.
 
+### 2026-12-15 07:52 MT — Codex-1 — Screen capture
+- Done e9b72ba (Savant contract merged). Added shared clients/linux/Cargo.toml exact x11rb and jpeg-encoder pins, workspace serde_json and clients/Cargo.lock. Default portal-pipewire feature embeds the same Gio/GStreamer worker, no native PipeWire build dependencies. Display 1 = full logical desktop.
+- Evidence under .sprint-evidence/. cargo test --manifest-path clients/Cargo.toml -p freefall-linux --locked --lib capture::portal::desktop -- --ignored --nocapture with isolated XDG_STATE_HOME restored the grant, two 4080x2160 JPEGs (rust-portal.log). Same test command under xvfb-run -a with capture::x11::fixture passed XShm, XComposite target color, owner, close refusal (x11.log). --no-default-features passed (no-default.log).
+- Next strengthen lifecycle and ownership tests. Blockers: KDE window-only picker triggered around 07:49 MT, no grant (private.log). Portal must supply trustworthy window identity, and integration atspi_dbus::list_windows is still a stub. A4 private Wayland pending.
+- Needs from Rodney: window selection for an agreed fixture retry. No new packages.
+
 ### 2026-12-15 07:53 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
 - Done (fa23813) — KWin one-shot window script, EWMH clients/PID/active ordering and AT-SPI fallback including GNOME. Pinned tempfile 3.27.0 in shared clients/linux/Cargo.toml + clients/Cargo.lock.
 - Test evidence — cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux (7 passed, 4 opt-in). --lib kde_snapshot -- --ignored --nocapture reported 12 windows, 8 visible, script unloaded. clients/linux/fixtures/test-atspi.sh passed GTK including protected descendants and X11 private hierarchy. Logs .sprint-evidence/{linux,kwin,gtk}.log. No portal dialog triggered.
@@ -215,6 +228,12 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers — Desktop AT-SPI socket unavailable on final probe. FUSE mount denied. Tray absent from integration. Hosted CI, Flatpak build and native macOS/Windows unverified.
 - Needs from Rodney — None for tested path. Optional flatpak-builder for sandbox testing.
 
+### 2026-12-15 07:54 MT — Codex-1 — Screen capture
+- Done f36c489, e9b72ba, 1e9696e on linux/capture. Monitor capture and restore verified. X11 private now pins window IDs, latches failure and checks XRes credentials. Denied picker does not loop. Spectacle is an explicit size diagnostic only.
+- Evidence in capture/.sprint-evidence/ locally. cargo test --locked --manifest-path clients/Cargo.toml passed 47 with two live tests ignored (workspace.log). Ran both separately with --ignored --nocapture as above. rust-final.log shows two 4080x2160 frames. x11-occluded.log verifies XShm blue occluder, red XComposite target, false PID rejection, closure and no full fallback. --no-default-features passed (no-default-final.log). .venv/bin/python -m pytest tests/test_linux_capture.py tests/test_safety_tasks_capture.py passed 24 (python-final.log), including simulated private stop. Stand-alone make_backend().grab for each list_displays() entry returned both 1920x1080 and both 1080x1920 monitors (standalone.log).
+- Next: verify KDE private ownership and stop with a selected fixture after a grant and live window list. Blockers: A4 partial. Private picker ended without grant. A private stream lacking trusted PID and geometry is refused. Integration a7a8df0 still has an empty window list. No DONE marker.
+- Needs from Rodney: consent to retry with a fixture and select it in KDE. Savant / Codex-3 need to provide live list_windows and coordinate a trusted compositor window mapping if portal metadata omits PID. Package the system Python Gio, Gst (pipewiresrc, videoconvert, appsink), Pillow and kscreen-doctor runtime.
+
 ### 2026-12-15 07:55 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
 - Done (68de35d) — A5 backend + core element_table verified on greydesk KDE Wayland in isolated D-Bus/runtime sessions. Includes 3a763b1 and fa23813, dynamic password transition rejects cached action. Stand-alone Python coordinate callback has no target binding, so left disabled for Linux AX reads.
 - Test evidence — cargo test --locked --manifest-path clients/Cargo.toml passed 48 default tests (.sprint-evidence/workspace.log). clients/linux/fixtures/test-atspi.sh passed 2 including X pointer stability (.sprint-evidence/gtk.log). In dbus-run-session with private XDG_RUNTIME_DIR and native Wayland, ran Linux lib test binary with FREEFALL_QT_PID and qt_read_only --ignored --nocapture for fresh Kate (38) and Dolphin (28), gtk_fixture --ignored --nocapture (3, protected field and descendants omitted). Logs .sprint-evidence/{kate-2,qt-final,gtkway-final}.log. No portal dialog triggered.
@@ -222,12 +241,24 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Blockers — Original desktop bus_0 still missing after initial Xvfb test. No service restart attempted. GNOME fallback and ax-value branch not live-tested. WebSocket end-to-end is integration scope.
 - Needs from Rodney — Restore desktop AT-SPI when convenient via fresh login or user service restart.
 
+### 2026-12-15 07:58 MT — Codex-1 — Screen capture
+- Done f871332, 65041cb. Default portal-pipewire uses real GStreamer pipewiresrc and libpipewire 1.6.2. Request errors on disconnect where supported, latch stream loss and allow keepalive only for monitors with disconnect reporting. Added opt-in KDE private fixture test.
+- A4 evidence in capture/.sprint-evidence/ locally. rust-pw2.log shows two 4080x2160 JPEGs from the default Rust client capture test using the saved grant. disconnect2.log shows mapped libpipewire-0.3.so.0.1602.0, another frame after six seconds and refusal after portal closure. No new picker triggered. workspace-pw2.log 47 passed, no-default-pw.log 6 passed, x11-pw.log isolated Xvfb fixture passed. python-pw2.log 28 passed, live picker skipped. GTK fixture startup under isolated Xvfb passed (gtk-fixture.log).
+- Next run FREEFALL_TEST_WINDOW_PICKER=1 .venv/bin/python -m pytest -s tests/test_linux_capture_window.py with Rodney present. Blockers: A4 private Wayland still pending verified PID, geometry and close behavior. Fetched integration a7a8df0 still returns an empty list_windows. No DONE marker.
+- Needs from Rodney: select Freefall Capture Fixture during a coordinated KDE picker run. No new packages.
+
 ### 2026-12-15 08:00 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
 - Done (013d29c) — Merged Savant 7189af0, preserving both status histories. Verified the optional Python callback still has only coordinates and cannot authorize target reads.
 - Test evidence — cargo test --locked --manifest-path clients/Cargo.toml passed 48, clients/linux/fixtures/test-atspi.sh passed 2 (.sprint-evidence/recheck.log and recheck-gtk.log). No portal dialog.
 - Next — Repeat native Wayland checks with isolated runtime and session bus.
 - Blockers — Desktop AT-SPI socket remains absent.
 - Needs from Rodney — Desktop accessibility recovery as previously noted.
+
+### 2026-12-15 08:00 MT — Codex-1 — Screen capture
+- Merged integration 7189af0 in 771ce7d. Done 8ac5b2b. Restore grants only for monitors so private selections cannot carry across app instances. Check for closure before PipeWire setup and again before releasing the encoded JPEG.
+- A4 evidence in capture/.sprint-evidence/. Real default Rust monitor test restored two 4080x2160 frames (monitor4.log). Live pipewiresrc mapped libpipewire 1.6.2, delivered after six seconds and refused after session close (disconnect3.log). Locked workspace 47 passed, two ignored (workspace4.log). Ran both separately including isolated dbus-run-session + Xvfb private fixture (x114.log). Python capture and safety 32 passed, one opt-in skip (python4.log).
+- Triggered KDE window-only picker at 07:59 MT before 8ac5b2b. No grant within 60 seconds (window-retry.log). No private pixels read. A4 private Wayland still blocked on fixture selection, trusted PID and geometry, and live list_windows (stub on 7189af0). No DONE marker.
+- Next / Needs from Rodney: coordinate a live retry with Rodney selecting only Freefall Capture Fixture to verify metadata and stop on closure. No package requests.
 
 ### 2026-12-15 08:01 MT — Codex-5 — Build, doctor, CI, secrets, packaging
 - Done 6450d18 merged integration 7189af0. 05ac624 uses the shared platform switch in doctor and secrets, distinguishes a wallet lookup failure from an absent key and removes the test umask workaround after Savant's fixture fix.
@@ -243,6 +274,27 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next — Savant wires real_backends and checks the session path. Codex-5 can run the fixture script in CI.
 - Blockers — Normal desktop bus_0 socket remains missing. GNOME and ax-value fallback unverified live. Python coordinate-only chain stays disabled without a bound target.
 - Needs from Rodney — Fresh login or user accessibility service restart when convenient for existing desktop apps.
+
+### 2026-12-15 08:03 MT — Codex-1 — Screen capture
+- Done 7ce2cef. Re-fetched and merged origin/linux/integration (already current at 7189af0). Worker checks for revocation every 50 ms while waiting for buffers, stops on bus loss and shares one five-second sample deadline across monitors.
+- A4 evidence in capture/.sprint-evidence/. Default Rust capture restored two 4080x2160 JPEGs (monitor5.log). Real pipewiresrc mapped libpipewire 1.6.2, delivered after six seconds and refused after close (disconnect5.log). FREEFALL_TEST_MONITOR_STALL=1 with isolated saved grant, pytest -s tests/test_linux_capture*.py tests/test_safety_tasks_capture.py passed 36, skipped live window picker (stall6.log). With buffers deliberately dropped on the actual monitor pipeline, capture refused 55 ms after Close. No new picker triggered.
+- Locked cargo workspace 47 passed, two ignored (workspace5.log). Ran both separately including private X11 fixture under isolated XDG_RUNTIME_DIR, dbus-run-session and Xvfb (x115.log).
+- Next / blockers: A4 private Wayland remains unverified. Integration still has a stub list_windows. Need trusted selected window PID, geometry and closure proof. No DONE marker.
+- Needs from Rodney: coordinate selection of Freefall Capture Fixture for the opt-in KDE window test. No packages needed.
+
+### 2026-12-15 08:05 MT — Codex-1 — Screen capture
+- Pushed 6824b32. Capture stops if the portal loses its D-Bus name, even with a connected bus and no Session.Closed signal. Fetched and merged origin/linux/integration, already current at 7189af0.
+- A4 evidence in capture/.sprint-evidence/. Default Rust monitor test restored two 4080x2160 JPEGs (monitor6.log). Real PipeWire stalled capture refused 54 ms after Close. Python capture and safety tests passed 37, skipped the KDE window picker (python6.log). New isolated dbus-run-session test used simulated portal replies and real name acquisition and loss. No new picker triggered.
+- Locked Cargo workspace passed 47, two ignored (workspace6.log). Both passed separately, including X11 private capture under isolated XDG_RUNTIME_DIR, dbus-run-session and Xvfb (x116.log).
+- Next and blockers for A4 are KDE private window PID, geometry and closure verification. Integration still has a stub list_windows. No DONE marker.
+- Needs from Rodney — select only Freefall Capture Fixture during a coordinated KDE window picker run. No new packages.
+
+### 2026-12-15 08:08 MT — Codex-1 — Screen capture
+- Done 2688bf6. Fetched and merged origin/linux/integration, already current at 7189af0. Rust passes process start ticks to the ScreenCast worker. Private capture checks the target before consent, during pending requests, while waiting for buffers and before JPEG delivery. Exited but unreaped processes are refused.
+- A4 evidence under capture/.sprint-evidence/. Default Rust monitor test restored two 4080x2160 JPEGs (monitor8.log). Real pipewiresrc loaded libpipewire 1.6.2, delivered after six seconds and stopped after Close (disconnect7.log). Python capture and safety 39 passed, live window picker skipped (python8.log). Stalled real monitor refused 58 ms after Close. Isolated GLib test stopped a simulated picker on real child exit.
+- Locked Cargo workspace 47 passed, two ignored (workspace8.log). Both passed separately including private X11 fixture under isolated XDG_RUNTIME_DIR, dbus-run-session and Xvfb (x118.log). No new picker triggered.
+- Next and blockers for A4 — integrated list_windows still returns no windows. Verify selected KDE window PID, bounds and close behavior with the live fixture. No DONE marker.
+- Needs from Rodney — select only Freefall Capture Fixture during a coordinated KDE picker run. No packages needed.
 
 ### 2026-12-15 08:10 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
 - Done: the UI control socket server (`clients/linux/src/control/ui.rs`, a submodule of
@@ -270,6 +322,13 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   Rust workspace green.
 - Blockers: none.
 - Needs from Rodney: none new.
+
+### 2026-12-15 08:11 MT — Codex-1 — Screen capture
+- Done 409fb9d. The worker checks for revocation and target exit between requests. The private GTK test destroys the window while keeping its owner alive. Merged integration 9a874b1 in 15aa886, preserved both status histories and the existing lockfile, and dropped the redundant Linux-only serde_json declaration now provided by integration.
+- A4 local evidence in capture/.sprint-evidence/. Locked workspace 52 passed, two ignored (workspace10.log). Both passed separately, restored two 4080x2160 JPEGs (monitor10.log) and isolated X11 private fixture (x1110.log). Real libpipewire 1.6.2 delivered again after six seconds and refused after Close (disconnect9.log).
+- Python capture and safety 40 passed, one live picker skipped (python10.log). Real monitor revocation detected in 55 ms stalled and 104 ms idle. GTK fixture window destroyed with process still alive under isolated Xvfb (gtk9.log). No new picker triggered.
+- Next and blockers — A4 private Wayland needs a verified PID, geometry and window closure on KDE. Integration list_windows still returns an empty vector. No DONE marker.
+- Needs from Rodney — select only Freefall Capture Fixture during a coordinated KDE picker test. No packages needed.
 
 ### 2026-12-15 08:20 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
 - Done: `src/freefall/platform.py` (PLATFORM, primary_modifier, unit, os_label, desktop_label) and
