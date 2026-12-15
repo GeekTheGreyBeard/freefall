@@ -85,6 +85,8 @@ def test_private_stream_closure_and_padding():
 
     portal = linux.Portal.__new__(linux.Portal)
     portal.closed = False
+    portal.bus = Mock()
+    portal.bus.is_closed.return_value = False
     portal.glib = Mock()
     portal.glib.MainContext.default.return_value.pending.return_value = False
     portal.gst = Mock(SECOND=1, MessageType=Mock(ERROR=1, EOS=2))
@@ -125,6 +127,8 @@ def test_disconnect_during_sample_discards_frame():
 
     portal = linux.Portal.__new__(linux.Portal)
     portal.closed = False
+    portal.bus = Mock()
+    portal.bus.is_closed.return_value = False
     portal.glib = Mock()
     portal.glib.MainContext.default.return_value.pending.return_value = False
     portal.gst = Mock(SECOND=1, MessageType=Mock(ERROR=1, EOS=2))
@@ -194,3 +198,37 @@ def test_closure_during_encoding_withholds_jpeg(monkeypatch, capsys):
     linux.worker()
     assert capsys.readouterr().out == "error Screen sharing stopped\n"
     portal.close.assert_called_once()
+
+
+@pytest.mark.parametrize("loss", ["session", "bus", "timeout"])
+def test_stalled_stream_checks_for_revocation(monkeypatch, loss):
+    from unittest.mock import Mock
+
+    portal = linux.Portal.__new__(linux.Portal)
+    portal.closed = False
+    portal.bus = Mock()
+    portal.bus.is_closed.return_value = False
+    portal.glib = Mock()
+    portal.glib.MainContext.default.return_value.pending.return_value = False
+    portal.gst = Mock(SECOND=1_000_000_000, MessageType=Mock(ERROR=1, EOS=2))
+    portal.streams = [(7, {"pid": 9, "position": (0, 0), "size": (1, 1)})]
+    pipe = Mock()
+    pipe.get_bus.return_value.pop_filtered.return_value = None
+    portal.pipes = [(pipe, 0)]
+    clock = Mock(return_value=0)
+    monkeypatch.setattr(linux, "time", Mock(monotonic=clock))
+
+    def stalled(signal, timeout):
+        assert signal == "try-pull-sample" and timeout == 50_000_000
+        if loss == "session":
+            portal.on_close()
+        elif loss == "bus":
+            portal.bus.is_closed.return_value = True
+        else:
+            clock.return_value = 5
+
+    sink = pipe.get_by_name.return_value
+    sink.emit.side_effect = stalled
+    with pytest.raises(RuntimeError, match="No PipeWire frame" if loss == "timeout" else "stopped"):
+        portal.grab({"region": [0, 0, 1, 1], "pid": 9, "keep": [[0, 0, 1, 1]]})
+    assert sink.emit.call_count == 1

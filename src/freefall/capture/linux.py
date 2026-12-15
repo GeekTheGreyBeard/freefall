@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import uuid
 
 from PIL import Image
@@ -129,7 +130,8 @@ class Portal:
         context = self.glib.MainContext.default()
         while context.pending():
             context.iteration(False)
-        if self.closed:
+        if self.closed or self.bus.is_closed():
+            self.closed = True
             raise RuntimeError("Screen sharing stopped")
         for pipe, _ in self.pipes:
             flags = self.gst.MessageType
@@ -145,10 +147,19 @@ class Portal:
                 self.connect(node)
         self.alive()
         images = []
+        # A static window may stop producing buffers. Dispatch portal closure
+        # while waiting, with one five-second budget across all outputs.
+        deadline = time.monotonic() + 5
         for pipe, _ in self.pipes:
-            sample = pipe.get_by_name("frames").emit("try-pull-sample", 5 * self.gst.SECOND)
-            if sample is None:
-                raise RuntimeError("No PipeWire frame. Check screen sharing and the selected source.")
+            sink = pipe.get_by_name("frames")
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise RuntimeError("No PipeWire frame. Check screen sharing and the selected source.")
+                sample = sink.emit("try-pull-sample", int(min(remaining, 0.05) * self.gst.SECOND))
+                if sample is not None:
+                    break
+                self.alive()
             caps = sample.get_caps().get_structure(0)
             size = caps.get_value("width"), caps.get_value("height")
             buf = sample.get_buffer()
