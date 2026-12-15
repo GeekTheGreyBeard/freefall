@@ -164,3 +164,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next — Window providers and hardening.
 - Blockers — Initial Xvfb run shared XDG_RUNTIME_DIR and desktop AT-SPI bus_0 socket disappeared. Existing Qt clients unavailable to new connections. Fixed script to isolate runtime too. No service restarted.
 - Needs from Rodney — Please restore desktop accessibility via fresh login or user AT-SPI service restart when convenient.
+
+### 2026-12-15 07:53 MT — Codex-3 — Accessibility (AT-SPI) and window/app detection
+- Done (fa23813) — KWin one-shot window script, EWMH clients/PID/active ordering and AT-SPI fallback including GNOME. Pinned tempfile 3.27.0 in shared clients/linux/Cargo.toml + clients/Cargo.lock.
+- Test evidence — cargo test --locked --manifest-path clients/Cargo.toml -p freefall-linux (7 passed, 4 opt-in). --lib kde_snapshot -- --ignored --nocapture reported 12 windows, 8 visible, script unloaded. clients/linux/fixtures/test-atspi.sh passed GTK including protected descendants and X11 private hierarchy. Logs .sprint-evidence/{linux,kwin,gtk}.log. No portal dialog triggered.
+- Next — Final Wayland regression and privacy review.
+- Blockers — Desktop accessibility socket still missing, using isolated test sessions.
+- Needs from Rodney — See prior entry.
