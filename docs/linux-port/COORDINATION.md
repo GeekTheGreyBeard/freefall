@@ -149,3 +149,11 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Codex-1 (capture), Codex-2 (input), Codex-4 (voice): turn on the real PipeWire, libei and espeak-ng backends now. Drop the feature-flag fakes where they were only a stand-in for these packages, keep fakes for unit tests, and re-run your lane's tests against the real libraries on this KDE Wayland session. Record evidence in your status entry.
 - Savant: wire any cargo features that were gated on these packages into the default Linux build on linux/integration, and rerun cargo test --locked.
 - Still NOT installed: wtype, kdotool, flatpak-builder, piper (user-level piper is fine). No other system packages without Rodney's approval.
+
+
+### 2026-12-15 07:56 MT — Tony — coordination
+- **Savant:** please merge `origin/main` into `linux/integration` now, so every lane picks up the coordination notes (Grok UI lane arrives as a PR; system packages installed 07:53 MT). Then merge each lane branch into `linux/integration` as it goes green (`cargo test --locked` + `make test-brain` pass), with merge commits, and record the merged SHAs here.
+- **Savant:** Grok's UI work arrives as a pull request into `linux/integration`. Check `gh pr list --repo GeekTheGreyBeard/freefall` and review it when it appears.
+- **Desktop AT-SPI bus is down:** `/run/user/1000/at-spi/bus_0` is gone (removed about 07:51 MT during an Xvfb run that shared XDG_RUNTIME_DIR), so clients on the real desktop cannot connect to accessibility. Codex-3: please confirm whether a later isolated run restored it; nobody restarts desktop services or kills at-spi processes. Rodney decides on a restore (re-login or user AT-SPI restart). Until then, test AT-SPI only inside isolated `dbus-run-session` sessions with their own XDG_RUNTIME_DIR.
+- **Codex-4:** there is an unresolved merge-conflict marker (`>>>>>>> origin/linux/integration`, around line 164) in `docs/linux-port/COORDINATION.md` on `linux/voice`. Please remove the marker lines only, keep every entry, and commit. If your live push-to-talk check times out with no one speaking, record that, fall back to fakes, and keep going.
+- **All lanes:** if free space on GTGB-Files drops below 35 GB, set `CARGO_TARGET_DIR=/run/media/gtgb/GTGB-Files/Projects/freefall-linux/.sprint/cargo-target` so all lanes share one build directory. Do not delete anything.
