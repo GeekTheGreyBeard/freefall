@@ -57,3 +57,17 @@ def test_ui_schema(monkeypatch):
     path = Path(__file__).resolve().parents[1] / "protocol/ui-control.v1.json"
     schema = json.loads(path.read_text())["$defs"]["DoctorResult"]
     jsonschema.validate({"checks": doctor_linux.checks(Config())}, schema)
+
+
+def test_piper_needs_voice_metadata_and_player(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    directory = tmp_path / ".local/share/freefall/piper"
+    directory.mkdir(parents=True)
+    tools = {"piper"}
+    monkeypatch.setattr(doctor_linux.shutil, "which", lambda name: name if name in tools else None)
+    (directory / "voice.onnx").touch()
+    assert not doctor_linux._tts()
+    (directory / "voice.onnx.json").touch()
+    assert not doctor_linux._tts()
+    tools.add("pw-play")
+    assert doctor_linux._tts()

@@ -48,6 +48,19 @@ def _microphone():
     return '"Audio/Source"' in _probe("pw-dump")
 
 
+def _tts():
+    if shutil.which("espeak-ng"):
+        return True
+    # Match the voice backend's supported layouts and playback requirements.
+    root = Path.home() / ".local/share/freefall/piper"
+    binary = shutil.which("piper") or any(
+        path.is_file() and os.access(path, os.X_OK)
+        for path in (root / "piper", root / "bin/piper", root / "piper/piper")
+    )
+    model = any(path.with_suffix(".onnx.json").is_file() for path in root.glob("*.onnx"))
+    return bool(binary and model and any(shutil.which(cmd) for cmd in ("pw-play", "paplay", "aplay")))
+
+
 def checks(cfg):
     rows = []
 
@@ -69,10 +82,13 @@ def checks(cfg):
               "Install xdg-desktop-portal and your desktop backend (KDE uses xdg-desktop-portal-kde), then sign in again.",
               "fail" if session == "wayland" and interface == "ScreenCast" else "warn")
 
-    pipewire = _probe("pw-cli", "info", "0") or _probe("systemctl", "--user", "is-active", "pipewire") == "active"
+    pipewire = _probe("pw-cli", "info", "0") or (
+        _probe("systemctl", "--user", "is-active", "pipewire") == "active"
+    )
     check("pipewire", "PipeWire running", pipewire, "Start PipeWire with systemctl --user start pipewire.",
           "fail" if session == "wayland" else "warn")
-    check("atspi", "AT-SPI bus reachable", _atspi(), "Install at-spi2-core and sign in again.")
+    check("atspi", "AT-SPI bus connection", _atspi(),
+          "Check that at-spi2-core is installed, then sign out and back in to restart accessibility services.")
     check("toolkit", "Toolkit accessibility enabled",
           _probe("gsettings", "get", "org.gnome.desktop.interface", "toolkit-accessibility") == "true",
           "Run gsettings set org.gnome.desktop.interface toolkit-accessibility true and reopen the target app.")
@@ -80,9 +96,7 @@ def checks(cfg):
           "Use the RemoteDesktop portal instead of the optional input device.")
     check("microphone", "Microphone source present", _microphone(),
           "Connect a microphone and select it in Sound settings. Check that pipewire-pulse is running.")
-    piper = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share") / "freefall/piper"
-    neural = (shutil.which("piper") or os.access(piper / "piper", os.X_OK)) and any(piper.glob("*.onnx"))
-    check("tts", "Local speech output", neural or shutil.which("espeak-ng"),
+    check("tts", "Local speech output", _tts(),
           "Install espeak-ng or set up Piper with a voice in ~/.local/share/freefall/piper.")
     wallet = _bus("get-property", "org.freedesktop.secrets", "/org/freedesktop/secrets",
                   "org.freedesktop.Secret.Service", "Collections").startswith("ao ")
@@ -93,7 +107,9 @@ def checks(cfg):
     for name in dict.fromkeys(n for names in cfg.key_envs.values() for n in names):
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
             continue
-        source = "environment" if os.getenv(name, "").strip() else "wallet" if wallet and secrets.has(name) else ""
+        source = "environment" if os.getenv(name, "").strip() else ""
+        if not source and wallet and secrets.has(name):
+            source = "wallet"
         check("key." + name, name + (f" ({source})" if source else " not found"), source,
               "Only needed for this provider. Save it in Settings or set it in your environment.")
     return rows

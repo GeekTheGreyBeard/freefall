@@ -178,3 +178,10 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
 - Next — Package and test the local image.
 - Blockers — FUSE mount denied, extract-and-run works.
 - Needs from Rodney — None.
+
+### 2026-12-15 07:52 MT — Codex-5 — Build, doctor, CI, secrets, packaging
+- Done 524aae2 — A12 local dist/Freefall-x86_64.AppImage with Python, Rust client and offline demo. Desktop and autostart files plus Flatpak manifest.
+- Test evidence — packaging/linux/build-appimage.sh passed (.sprint-evidence/package-final.log, image.sha256). APPIMAGE_EXTRACT_AND_RUN=1 dist/Freefall-x86_64.AppImage --demo ran five fake commands (image-demo.log). Same image doctor --json validated against DoctorResult (packed.json). desktop-file-validate passed and Flatpak JSON parsed. No portal dialogs or release.
+- Next — Final test pass and check integration.
+- Blockers — Normal FUSE mount denied (launch.log), extraction works. Tray not present yet. No flatpak-builder for sandbox testing.
+- Needs from Rodney — Optional flatpak-builder for local Flatpak verification.
