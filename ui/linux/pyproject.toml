@@ -1,0 +1,29 @@
+[project]
+name = "freefall-linux-ui"
+version = "0.1.0"
+description = "Freefall tray, companion overlay, and onboarding for Linux (Wayland first)."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+  "PySide6==6.8.2",
+  "pywayland==0.4.18",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.4"]
+
+[project.scripts]
+freefall-ui = "freefall_ui.__main__:main"
+freefall-ui-fake = "freefall_ui.fake_server:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["freefall_ui*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
