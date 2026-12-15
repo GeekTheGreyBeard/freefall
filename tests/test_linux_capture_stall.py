@@ -6,7 +6,7 @@ import sys
 from unittest import skipUnless
 
 
-def check_stalled_monitor():
+def check_stalled_monitor(idle):
     import runpy
     import time
 
@@ -38,11 +38,18 @@ def check_stalled_monitor():
         start = time.monotonic()
         portal.glib.timeout_add(100, revoke)
         try:
-            portal.grab(request)
+            if idle:
+                # Hold the client pipe open without sending a second request.
+                read_fd, write_fd = os.pipe()
+                with os.fdopen(read_fd, "rb") as reader, os.fdopen(write_fd, "wb"):
+                    capture["wait_for_request"](portal, reader)
+            else:
+                portal.grab(request)
         except RuntimeError as exc:
             assert closed and "stopped" in str(exc), str(exc)
             elapsed = time.monotonic() - closed[0]
-            print(f"Stalled monitor refused {elapsed:.3f}s after Close request", flush=True)
+            state = "Idle" if idle else "Stalled"
+            print(f"{state} monitor refused {elapsed:.3f}s after Close request", flush=True)
             assert time.monotonic() - start < 1
         else:
             raise AssertionError("Unexpected frame from stalled stream")
@@ -63,4 +70,5 @@ def test_stalled_monitor():
 
 
 if __name__ == "__main__":
-    check_stalled_monitor()
+    check_stalled_monitor(False)
+    check_stalled_monitor(True)

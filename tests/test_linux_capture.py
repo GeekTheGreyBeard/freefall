@@ -269,3 +269,36 @@ def test_private_worker_rejects_changed_process_before_grab(monkeypatch, capsys)
     linux.worker()
     assert capsys.readouterr().out == "error Capture scope changed\n"
     portal.grab.assert_not_called()
+
+
+def test_idle_worker_stops_on_target_exit_without_another_request():
+    import os
+    from pathlib import Path
+    import subprocess
+    import threading
+    from unittest.mock import Mock
+
+    portal = linux.Portal.__new__(linux.Portal)
+    portal.glib = Mock()
+    portal.glib.MainContext.default.return_value.pending.return_value = False
+    portal.closed = False
+    with subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"],
+                          stdin=subprocess.PIPE) as child:
+        ticks = int(Path(f"/proc/{child.pid}/stat").read_bytes().rsplit(b")", 1)[1].split()[19])
+        portal.binding = (child.pid, ticks)
+        assert portal.check_target()
+        child.stdin.close()
+        child.wait(timeout=2)
+
+    read_fd, write_fd = os.pipe()
+    with os.fdopen(read_fd, "rb") as reader, os.fdopen(write_fd, "wb") as writer:
+        # Wake a broken worker with EOF so the regression cannot hang CI.
+        watchdog = threading.Timer(2, writer.close)
+        watchdog.start()
+        try:
+            with pytest.raises(RuntimeError, match="stopped"):
+                linux.wait_for_request(portal, reader)
+            assert portal.closed
+        finally:
+            watchdog.cancel()
+            watchdog.join()

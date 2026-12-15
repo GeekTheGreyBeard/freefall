@@ -9,6 +9,7 @@ import io
 import json
 import os
 from pathlib import Path
+import select
 import subprocess
 import sys
 import tempfile
@@ -263,6 +264,15 @@ def compose(region, tiles, images):
     return canvas
 
 
+def wait_for_request(portal, stream):
+    # Both clients wait for a complete JPEG before requesting another.
+    # Keep processing revocation even when the client pauses indefinitely.
+    poller = select.poll()
+    poller.register(stream, select.POLLIN)
+    while not poller.poll(100):
+        portal.alive()
+
+
 def worker():
     portal = None
     try:
@@ -281,6 +291,7 @@ def worker():
             print(buf.tell(), flush=True)
             sys.stdout.buffer.write(buf.getbuffer())
             sys.stdout.buffer.flush()
+            wait_for_request(portal, sys.stdin.buffer)
     except Exception as exc:
         print("error " + (str(exc) if type(exc) is RuntimeError else
                           "Check the ScreenCast portal, python3-gi, Pillow and GStreamer PipeWire plugins"),
