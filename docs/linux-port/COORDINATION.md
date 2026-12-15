@@ -552,3 +552,16 @@ Needs from Rodney. Commit status entries on your own branch with your work; Sava
   stays open until then. A11 dry-run half is verified above.
 - Blockers: no real model is configured for drive mode; the demo model is dry-run only.
 - Needs from Rodney: a model/provider key for drive-mode testing when convenient.
+
+### 2026-12-15 08:40 MT — Savant — Lead and integrator: platform abstraction, contracts, merges
+- Done: re-verified A2 and A3 on the merged tree.
+- Test evidence: `.venv/bin/freefall doctor` on greydesk → exit 0 (`Desktop session: wayland`, portal and key
+  checks with plain-word fixes; log `.sprint-evidence/doctor-integration.log`). A3: `freefall run
+  --provider fake:demo --decider local --text "show me a dry run"` under
+  `env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 xvfb-run -a` → exit 0, five dry-run commands
+  (say/move/click/type/done), capture 1 grab kept. Caveat: a first attempt under Xvfb left
+  WAYLAND_DISPLAY set, so it selected the Wayland ScreenCast portal and captured no frames; no
+  consent dialog was observed, but the portal was queried (nothing was injected).
+- Next: merge Grok's remaining UI pushes; A11 drive half still needs a real model.
+- Blockers: none.
+- Needs from Rodney: none.
